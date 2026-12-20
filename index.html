@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Aviary 4.0 — Loxton Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: #090d16;
+      font-family: monospace, sans-serif;
+      color: #f8fafc;
+      gap: 8px;
+      padding: 10px;
+      user-select: none;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 400px;
+      max-width: 100%;
+      gap: 5px;
+      min-height: 32px;
+    }
+    .top-bar.hidden { display: none; }
+    .mini-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mini-controls span { font-size: 0.72rem; color: #cbd5e1; }
+    button.speed-btn,
+    button.hud-btn {
+      padding: 4px 7px;
+      border-radius: 4px;
+      border: 2px solid #0f172a;
+      background: #334155;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.speed-btn.active { background: #38bdf8; color: #0f172a; }
+    button.hud-btn.pause { background: #a855f7; color: #ffffff; }
+    button.hud-btn.shop { background: #eab308; color: #0f172a; }
+    button.hud-btn.home { background: #f59e0b; color: #0f172a; }
+    .stage-wrap {
+      position: relative;
+      width: 400px;
+      max-width: 100%;
+      aspect-ratio: 400 / 600;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 4px solid #0f172a;
+      border-radius: 8px;
+      background: #4ab3dc;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      touch-action: manipulation;
+      image-rendering: pixelated;
+    }
+    .overlay-panel {
+      display: none;
+      position: absolute;
+      inset: 4px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.97);
+      padding: 12px;
+      overflow-y: auto;
+      z-index: 20;
+      animation: panelPop 0.16s ease-out;
+    }
+    @keyframes panelPop {
+      from { transform: scale(0.96); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .overlay-panel.open { display: block; }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #334155;
+      padding-bottom: 7px;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .panel-header h2 { font-size: 0.88rem; color: #fde047; }
+    .panel-close {
+      padding: 4px 9px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      background: #ef4444;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .panel-section { margin-bottom: 12px; }
+    .panel-section h3 {
+      font-size: 0.72rem;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .card {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 5px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .card.equipped { border-color: #22c55e; }
+    .card.rare-card { border-color: #38bdf8; }
+    .card.epic-card { border-color: #c084fc; background: #1c162e; }
+    .card.legendary-card { border-color: #facc15; background: #211c11; }
+    .card.locked { opacity: 0.88; }
+    .card-title { font-size: 0.75rem; font-weight: 700; color: #f8fafc; }
+    .card-sub { font-size: 0.65rem; color: #94a3b8; line-height: 1.25; }
+    .rarity-tag {
+      display: inline-block;
+      font-size: 0.58rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-bottom: 2px;
+      align-self: flex-start;
+    }
+    .tag-common { background: #334155; color: #e2e8f0; }
+    .tag-rare { background: #0c4a6e; color: #7dd3fc; }
+    .tag-epic { background: #4c1d95; color: #e9d5ff; }
+    .tag-legendary { background: #713f12; color: #fef08a; }
+    .tag-unlocked { background: #14532d; color: #86efac; }
+    .tag-locked { background: #3f1d24; color: #fca5a5; }
+    .card-btn {
+      padding: 4px 7px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #38bdf8;
+      color: #0f172a;
+    }
+    .card-btn.buy { background: #facc15; color: #0f172a; }
+    .card-btn.skin-btn { background: #c084fc; color: #0f172a; }
+    .card-btn.equipped-btn { background: #22c55e; color: #052e16; }
+    .card-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .egg-box {
+      background: #1e293b;
+      border: 2px solid #facc15;
+      border-radius: 6px;
+      padding: 9px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .hatch-btn {
+      padding: 7px 10px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      background: #facc15;
+      color: #1e1b18;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .hatch-btn:disabled { background: #475569; color: #cbd5e1; cursor: not-allowed; }
+    .streak-banner {
+      background: #1e293b;
+      border: 2px solid #eab308;
+      border-radius: 6px;
+      padding: 9px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .streak-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fde047;
+    }
+    .claim-btn {
+      padding: 7px 10px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      background: #22c55e;
+      color: #052e16;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .claim-btn:disabled { background: #475569; color: #cbd5e1; cursor: not-allowed; }
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .day-box {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 4px;
+      padding: 5px;
+      text-align: center;
+      font-size: 0.65rem;
+    }
+    .day-box.claimed { border-color: #22c55e; background: #0f291e; }
+    .day-box.today { border-color: #facc15; }
+    .ach-list { display: flex; flex-direction: column; gap: 6px; }
+    .ach-item {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 5px;
+      padding: 7px 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .ach-item.done { border-color: #22c55e; }
+    .ach-reward { font-size: 0.7rem; font-weight: 700; color: #fde047; white-space: nowrap; }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stat-box {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 5px;
+      padding: 7px;
+    }
+    .stat-label { font-size: 0.64rem; color: #94a3b8; }
+    .stat-val { font-size: 0.85rem; font-weight: 800; color: #fde047; margin-top: 2px; }
+    .pause-box { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .pause-btn {
+      padding: 9px 12px;
+      border: 2px solid #0f172a;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pause-btn.resume { background: #22c55e; color: #052e16; }
+    .pause-btn.restart { background: #38bdf8; color: #082f49; }
+    .pause-btn.home { background: #f59e0b; color: #1e1b18; }
+    .setting-row {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 5px;
+      padding: 9px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .setting-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .setting-note { font-size: 0.66rem; color: #94a3b8; }
+    .speed-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .toggle-btn {
+      padding: 4px 9px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      background: #22c55e;
+      color: #052e16;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .toggle-btn.off { background: #64748b; color: #f8fafc; }
+    .danger-btn {
+      padding: 5px 9px;
+      border: 2px solid #0f172a;
+      border-radius: 4px;
+      background: #dc2626;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      align-self: flex-start;
+    }
+    .hint { font-size: 0.74rem; color: #94a3b8; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="top-bar hidden" id="gameTopBar">
+    <div class="mini-controls" role="group" aria-label="Game speed">
+      <span>Speed:</span>
+      <button type="button" class="speed-btn" data-mult="0.75">Slow</button>
+      <button type="button" class="speed-btn active" data-mult="1">Normal</button>
+      <button type="button" class="speed-btn" data-mult="1.35">Fast</button>
+      <button type="button" class="speed-btn" data-mult="1.7">Turbo</button>
+    </div>
+    <div class="mini-controls">
+      <button type="button" class="hud-btn pause" id="hudPauseBtn">Pause</button>
+      <button type="button" class="hud-btn shop" id="hudShopBtn">Shop</button>
+      <button type="button" class="hud-btn home" id="hudHomeBtn">Home</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="game" width="400" height="600"></canvas>
+
+    <!-- PAUSE MENU -->
+    <div class="overlay-panel" id="pausePanel" aria-label="Pause Menu">
+      <div class="panel-header">
+        <h2>PAUSED • FLAPPY AVIARY 4.0</h2>
+        <button type="button" class="panel-close" id="closePauseBtn">Resume</button>
+      </div>
+      <div class="setting-note" id="pauseStatsText">Score: 0 • Run Coins: 0 • World: Forest</div>
+      <div class="pause-box">
+        <button type="button" class="pause-btn resume" id="pauseResumeBtn">RESUME FLIGHT</button>
+        <button type="button" class="pause-btn restart" id="pauseRestartBtn">RESTART RUN</button>
+        <button type="button" class="pause-btn home" id="pauseHomeBtn">RETURN TO HOME</button>
+      </div>
+    </div>
+
+    <!-- WORLD & WEATHER SELECTOR -->
+    <div class="overlay-panel" id="worldsPanel" aria-label="Worlds and Weather">
+      <div class="panel-header">
+        <h2 id="worldsHeaderText">WORLDS & WEATHER • 0 COINS</h2>
+        <button type="button" class="panel-close" id="closeWorldsBtn">Close</button>
+      </div>
+      <div class="panel-section">
+        <h3>Weather Mode</h3>
+        <div class="speed-row" id="weatherModeRow">
+          <button type="button" class="speed-btn active" data-weather="dynamic">Dynamic</button>
+          <button type="button" class="speed-btn" data-weather="clear">Clear</button>
+          <button type="button" class="speed-btn" data-weather="rain">Rain</button>
+          <button type="button" class="speed-btn" data-weather="snowstorm">Snowstorm</button>
+          <button type="button" class="speed-btn" data-weather="thunder">Thunder</button>
+        </div>
+      </div>
+      <div class="panel-section">
+        <h3>Worlds</h3>
+        <div class="shop-grid" id="worldsSelectorGrid"></div>
+      </div>
+    </div>
+
+    <!-- COIN SHOP & MYSTERY EGGS -->
+    <div class="overlay-panel" id="shopPanel" aria-label="Coin Shop">
+      <div class="panel-header">
+        <h2 id="shopCoinsText">COIN SHOP • 0 COINS</h2>
+        <button type="button" class="panel-close" id="closeShopBtn">Close</button>
+      </div>
+      <div class="egg-box">
+        <div class="streak-top">
+          <span id="eggCountLabel">Mystery Eggs: 0</span>
+          <span id="eggCostLabel">Buy Egg: 18 Coins</span>
+        </div>
+        <div class="speed-row">
+          <button type="button" class="hatch-btn" id="buyEggBtn">BUY EGG (18c)</button>
+          <button type="button" class="hatch-btn" id="hatchEggBtn">HATCH MYSTERY EGG</button>
+        </div>
+        <div class="setting-note" id="hatchResultText">Hatches Rare, Epic, or Legendary birds & bonus coins!</div>
+      </div>
+      <div class="panel-section">
+        <h3>Birds</h3>
+        <div class="shop-grid" id="birdsGrid"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Worlds</h3>
+        <div class="shop-grid" id="worldsGrid"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Pipe Skins</h3>
+        <div class="shop-grid" id="pipesGrid"></div>
+      </div>
+    </div>
+
+    <!-- BIRD COLLECTION, LEVELS & EVOLUTION -->
+    <div class="overlay-panel" id="collectionPanel" aria-label="Bird Collection">
+      <div class="panel-header">
+        <h2 id="collectionHeaderText">AVIARY (1 / 9)</h2>
+        <button type="button" class="panel-close" id="closeCollectionBtn">Close</button>
+      </div>
+      <div class="panel-section">
+        <h3>Evolution Stages • Skins • Abilities</h3>
+        <div class="shop-grid" id="collectionGrid"></div>
+      </div>
+    </div>
+
+    <!-- REWARDS & WEEKLY CHALLENGES -->
+    <div class="overlay-panel" id="dailyPanel" aria-label="Rewards">
+      <div class="panel-header">
+        <h2 id="dailyHeaderText">REWARDS • 0 COINS</h2>
+        <button type="button" class="panel-close" id="closeDailyBtn">Close</button>
+      </div>
+      <div class="streak-banner">
+        <div class="streak-top">
+          <span id="dailyStreakLabel">7-Day Streak: Day 1</span>
+          <span id="dailyStatusLabel">Available Today</span>
+        </div>
+        <button type="button" class="claim-btn" id="claimRewardBtn">CLAIM DAILY GIFT</button>
+      </div>
+      <div class="panel-section">
+        <h3>7-Day Login Streak</h3>
+        <div class="days-grid" id="dailyDaysGrid"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Weekly Challenges</h3>
+        <div class="ach-list" id="weeklyList"></div>
+      </div>
+    </div>
+
+    <!-- ACHIEVEMENTS & SECRET CHALLENGES -->
+    <div class="overlay-panel" id="achievementsPanel" aria-label="Achievements and Secrets">
+      <div class="panel-header">
+        <h2 id="achievementsHeaderText">AWARDS & SECRETS</h2>
+        <button type="button" class="panel-close" id="closeAchievementsBtn">Close</button>
+      </div>
+      <div class="panel-section">
+        <h3>Score Milestones</h3>
+        <div class="ach-list" id="achievementsList"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Secret Challenges</h3>
+        <div class="ach-list" id="secretsList"></div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD & STATISTICS -->
+    <div class="overlay-panel" id="recordsPanel" aria-label="Leaderboard and Statistics">
+      <div class="panel-header">
+        <h2>RECORDS & STATS</h2>
+        <button type="button" class="panel-close" id="closeRecordsBtn">Close</button>
+      </div>
+      <div class="stat-grid" id="statsGrid"></div>
+      <div class="panel-section">
+        <h3>Personal High-Score Leaderboard</h3>
+        <div class="ach-list" id="leaderboardList"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="overlay-panel" id="settingsPanel" aria-label="Settings">
+      <div class="panel-header">
+        <h2>SETTINGS</h2>
+        <button type="button" class="panel-close" id="closeSettingsBtn">Close</button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <span>Flight Speed</span>
+          <span id="settingsSpeedLabel">Normal (1.0x)</span>
+        </div>
+        <div class="speed-row">
+          <button type="button" class="speed-btn" data-mult="0.75">Slow</button>
+          <button type="button" class="speed-btn active" data-mult="1">Normal</button>
+          <button type="button" class="speed-btn" data-mult="1.35">Fast</button>
+          <button type="button" class="speed-btn" data-mult="1.7">Turbo</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <span>Sound Effects (SFX)</span>
+          <button type="button" class="toggle-btn" id="sfxToggleBtn">ON</button>
+        </div>
+        <div class="setting-note">Flap, coin, power-up, hatch, thunder & crash sounds.</div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <span>World Music</span>
+          <button type="button" class="toggle-btn" id="musicToggleBtn">ON</button>
+        </div>
+        <div class="setting-note">Synthesized melody per world.</div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <span>Power-Ups, Weather & Bonus Waves</span>
+          <button type="button" class="toggle-btn" id="eventsToggleBtn">ON</button>
+        </div>
+        <div class="setting-note">5 power-ups, weather shifts, moving pipes & bonus coin rounds.</div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <span>Saved Progress</span>
+          <span id="settingsSaveSummary">Best: 0 • Coins: 0</span>
+        </div>
+        <button type="button" class="danger-btn" id="resetProgressBtn">Reset Save Data</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint" id="bottomHint">Loading Loxton Studio...</p>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("game");
+      const ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+      if (!canvas || !ctx) return;
+
+      window.addEventListener("error", (err) => {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 40, canvas.width, 80);
+        ctx.fillStyle = "#f87171";
+        ctx.font = "bold 14px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ERROR: " + (err.message || "Unknown"), canvas.width / 2, 80);
+      });
+
+      ctx.imageSmoothingEnabled = false;
+
+      const gameTopBar = document.getElementById("gameTopBar");
+      const hudPauseBtn = document.getElementById("hudPauseBtn");
+      const hudShopBtn = document.getElementById("hudShopBtn");
+      const hudHomeBtn = document.getElementById("hudHomeBtn");
+      const bottomHint = document.getElementById("bottomHint");
+
+      const pausePanel = document.getElementById("pausePanel");
+      const closePauseBtn = document.getElementById("closePauseBtn");
+      const pauseResumeBtn = document.getElementById("pauseResumeBtn");
+      const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+      const pauseHomeBtn = document.getElementById("pauseHomeBtn");
+      const pauseStatsText = document.getElementById("pauseStatsText");
+
+      const worldsPanel = document.getElementById("worldsPanel");
+      const closeWorldsBtn = document.getElementById("closeWorldsBtn");
+      const worldsHeaderText = document.getElementById("worldsHeaderText");
+      const worldsSelectorGrid = document.getElementById("worldsSelectorGrid");
+
+      const shopPanel = document.getElementById("shopPanel");
+      const closeShopBtn = document.getElementById("closeShopBtn");
+      const shopCoinsText = document.getElementById("shopCoinsText");
+      const eggCountLabel = document.getElementById("eggCountLabel");
+      const buyEggBtn = document.getElementById("buyEggBtn");
+      const hatchEggBtn = document.getElementById("hatchEggBtn");
+      const hatchResultText = document.getElementById("hatchResultText");
+      const birdsGrid = document.getElementById("birdsGrid");
+      const worldsGrid = document.getElementById("worldsGrid");
+      const pipesGrid = document.getElementById("pipesGrid");
+
+      const collectionPanel = document.getElementById("collectionPanel");
+      const closeCollectionBtn = document.getElementById("closeCollectionBtn");
+      const collectionHeaderText = document.getElementById("collectionHeaderText");
+      const collectionGrid = document.getElementById("collectionGrid");
+
+      const dailyPanel = document.getElementById("dailyPanel");
+      const closeDailyBtn = document.getElementById("closeDailyBtn");
+      const dailyHeaderText = document.getElementById("dailyHeaderText");
+      const dailyStreakLabel = document.getElementById("dailyStreakLabel");
+      const dailyStatusLabel = document.getElementById("dailyStatusLabel");
+      const claimRewardBtn = document.getElementById("claimRewardBtn");
+      const dailyDaysGrid = document.getElementById("dailyDaysGrid");
+      const weeklyList = document.getElementById("weeklyList");
+
+      const achievementsPanel = document.getElementById("achievementsPanel");
+      const closeAchievementsBtn = document.getElementById("closeAchievementsBtn");
+      const achievementsHeaderText = document.getElementById("achievementsHeaderText");
+      const achievementsList = document.getElementById("achievementsList");
+      const secretsList = document.getElementById("secretsList");
+
+      const recordsPanel = document.getElementById("recordsPanel");
+      const closeRecordsBtn = document.getElementById("closeRecordsBtn");
+      const statsGrid = document.getElementById("statsGrid");
+      const leaderboardList = document.getElementById("leaderboardList");
+
+      const settingsPanel = document.getElementById("settingsPanel");
+      const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+      const sfxToggleBtn = document.getElementById("sfxToggleBtn");
+      const musicToggleBtn = document.getElementById("musicToggleBtn");
+      const eventsToggleBtn = document.getElementById("eventsToggleBtn");
+      const resetProgressBtn = document.getElementById("resetProgressBtn");
+      const settingsSpeedLabel = document.getElementById("settingsSpeedLabel");
+      const settingsSaveSummary = document.getElementById("settingsSaveSummary");
+
+      const PIXEL = 3;
+      const BASE_GRAVITY = 0.45;
+      const BASE_FLAP_STRENGTH = -7.8;
+      const PIPE_WIDTH = 64;
+      const BASE_PIPE_GAP = 152;
+      const BASE_PIPE_SPEED = 2.6;
+      const BASE_SPAWN_INTERVAL = 90;
+      const GROUND_HEIGHT = 84;
+      const LOADING_DURATION_MS = 10000;
+      const EGG_COST = 18;
+
+      const LOADING_QUOTES = [
+        "\"Every gentle flap evolves your sky companion.\"",
+        "\"Mystery eggs hold rare, epic & golden legends.\"",
+        "\"Storms and sunbeams shift across every flight.\"",
+        "\"Loxton Studio • Flappy Aviary 4.0.\""
+      ];
+
+      const DAILY_REWARD_AMOUNTS = [5, 8, 10, 14, 18, 25, 35];
+
+      const ACHIEVEMENTS = [
+        { id: "pts_10", target: 10, title: "Sky Cadet", desc: "Reach 10 points in a run", reward: 5 },
+        { id: "pts_25", target: 25, title: "Wind Rider", desc: "Reach 25 points in a run", reward: 10 },
+        { id: "pts_50", target: 50, title: "Aviary Ace", desc: "Reach 50 points in a run", reward: 20 },
+        { id: "pts_100", target: 100, title: "Mockingjay Legend", desc: "Reach 100 points in a run", reward: 40 }
+      ];
+
+      const SECRET_CHALLENGES = [
+        { id: "sec_coins15", title: "Treasure Hunter", desc: "Collect 15 coins total across runs", reward: 12 },
+        { id: "sec_turbo", title: "Turbo Pilot", desc: "Score 10+ on Turbo (1.7x) speed", reward: 15 },
+        { id: "sec_hatch", title: "Egg Whisperer", desc: "Hatch a mystery egg", reward: 14 },
+        { id: "sec_worlds3", title: "World Traveler", desc: "Unlock 3 or more worlds", reward: 15 }
+      ];
+
+      const WEEKLY_CHALLENGES = [
+        { id: "wk_coins25", target: 25, title: "Weekly Coin Haul", desc: "Collect 25 coins this week", reward: 18 },
+        { id: "wk_runs5", target: 5, title: "Five Flight Streak", desc: "Start 5 runs this week", reward: 12 }
+      ];
+
+      const WORLDS = [
+        {
+          id: "forest", name: "Forest World", desc: "Lush canopy & sunny hills", cost: 0, noteFreq: 261.63,
+          sky: ["#4ab3dc", "#67c9eb", "#8edbf3", "#b7ecfa"], sunColor: "#fde047", cloudColor: "#ffffff",
+          hillMain: "#4ade80", hillHi: "#86efac", grassMain: "#73bf2e", grassHi: "#8ce043",
+          groundMain: "#ded895", groundDark: "#cbb978"
+        },
+        {
+          id: "sunset", name: "Sunset World", desc: "Golden dusk & amber clouds", cost: 8, noteFreq: 293.66,
+          sky: ["#312e81", "#be185d", "#f97316", "#fde047"], sunColor: "#fb7185", cloudColor: "#fed7aa",
+          hillMain: "#9a3412", hillHi: "#fb923c", grassMain: "#ca8a04", grassHi: "#facc15",
+          groundMain: "#b45309", groundDark: "#78350f"
+        },
+        {
+          id: "snow", name: "Snow World", desc: "Frosty peaks & winter snow", cost: 12, noteFreq: 329.63,
+          sky: ["#0369a1", "#38bdf8", "#bae6fd", "#e0f2fe"], sunColor: "#f8fafc", cloudColor: "#ffffff",
+          hillMain: "#94a3b8", hillHi: "#f8fafc", grassMain: "#e2e8f0", grassHi: "#ffffff",
+          groundMain: "#cbd5e1", groundDark: "#94a3b8"
+        },
+        {
+          id: "night", name: "Night World", desc: "Starlit sky & moonlit hills", cost: 16, noteFreq: 220.0,
+          sky: ["#090d16", "#111827", "#1e1b4b", "#312e81"], sunColor: "#fef08a", cloudColor: "#475569",
+          hillMain: "#1e293b", hillHi: "#334155", grassMain: "#15803d", grassHi: "#22c55e",
+          groundMain: "#3f3f46", groundDark: "#27272a"
+        },
+        {
+          id: "underwater", name: "Underwater World", desc: "Coral reef & rising bubbles", cost: 20, noteFreq: 196.0,
+          sky: ["#083344", "#0e7490", "#06b6d4", "#67e8f9"], sunColor: "#a5f3fc", cloudColor: "#22d3ee",
+          hillMain: "#155e75", hillHi: "#ec4899", grassMain: "#0d9488", grassHi: "#5eead4",
+          groundMain: "#fde68a", groundDark: "#d97706"
+        },
+        {
+          id: "candy", name: "Candy World", desc: "Cotton-candy sky & sugar hills", cost: 24, noteFreq: 392.0,
+          sky: ["#831843", "#db2777", "#f472b6", "#fbcfe8"], sunColor: "#fef08a", cloudColor: "#fff1f2",
+          hillMain: "#c084fc", hillHi: "#f5d0fe", grassMain: "#f43f5e", grassHi: "#fda4af",
+          groundMain: "#fde047", groundDark: "#f59e0b"
+        }
+      ];
+
+      const BIRDS = [
+        {
+          id: "katniss", name: "Katniss Mockingjay", rarity: "Common", ability: "Steady Crest",
+          desc: "Brave & steady • Slate crest & barred tail", cost: 0, wingShape: "classic", animStyle: "glide",
+          fallStyle: "spiral", wingSpeed: 7, trailColor: null,
+          palette: { O: "#18181b", D: "#334155", M: "#64748b", L: "#cbd5e1", W: "#f8fafc", E: "#ffffff", K: "#09090b", B: "#f59e0b" },
+          altSkin: { O: "#18181b", D: "#450a0a", M: "#b91c1c", L: "#fca5a5", W: "#fef2f2", E: "#ffffff", K: "#09090b", B: "#facc15" }
+        },
+        {
+          id: "pigeon", name: "Pigeon", rarity: "Common", ability: "Street Hop",
+          desc: "Curious street-flier • Violet neck sheen", cost: 8, wingShape: "broad", animStyle: "hop",
+          fallStyle: "tumble", wingSpeed: 6, trailColor: null,
+          palette: { O: "#1e293b", D: "#475569", M: "#94a3b8", L: "#e2e8f0", W: "#a855f7", E: "#f97316", K: "#09090b", B: "#eab308" },
+          altSkin: { O: "#1e293b", D: "#78350f", M: "#d97706", L: "#fef3c7", W: "#38bdf8", E: "#ffffff", K: "#09090b", B: "#f97316" }
+        },
+        {
+          id: "ravyn", name: "Ravyn", rarity: "Rare", ability: "Night Swoop",
+          desc: "Sharp & mysterious • Indigo shadow glow", cost: 12, wingShape: "swept", animStyle: "swoop",
+          fallStyle: "dive", wingSpeed: 8, trailColor: "#818cf8",
+          palette: { O: "#09090b", D: "#1e1b4b", M: "#27272a", L: "#52525b", W: "#a5b4fc", E: "#fef08a", K: "#09090b", B: "#64748b" },
+          altSkin: { O: "#09090b", D: "#064e3b", M: "#115e59", L: "#5eead4", W: "#facc15", E: "#ffffff", K: "#09090b", B: "#2dd4bf" }
+        },
+        {
+          id: "hummingbird", name: "Hummingbird", rarity: "Rare", ability: "Rapid Flutter",
+          desc: "Energetic & quick • Emerald & ruby flash", cost: 16, wingShape: "dart", animStyle: "flutter",
+          fallStyle: "float", wingSpeed: 3, trailColor: "#34d399",
+          palette: { O: "#064e3b", D: "#047857", M: "#10b981", L: "#ec4899", W: "#a7f3d0", E: "#ffffff", K: "#09090b", B: "#1e293b" },
+          altSkin: { O: "#1e1b4b", D: "#4338ca", M: "#6366f1", L: "#38bdf8", W: "#c7d2fe", E: "#ffffff", K: "#09090b", B: "#f472b6" }
+        },
+        {
+          id: "sunfinch", name: "Sunfinch", rarity: "Epic", ability: "Solar Spark",
+          desc: "Cheerful & bright • Golden wing glow", cost: 20, wingShape: "broad", animStyle: "hop",
+          fallStyle: "spiral", wingSpeed: 5, trailColor: "#fde047",
+          palette: { O: "#451a03", D: "#d97706", M: "#facc15", L: "#fef08a", W: "#ffffff", E: "#0f172a", K: "#ffffff", B: "#ef4444" },
+          altSkin: { O: "#4c0519", D: "#be123c", M: "#fb7185", L: "#fecdd3", W: "#fde047", E: "#0f172a", K: "#ffffff", B: "#f59e0b" }
+        },
+        {
+          id: "rainbow", name: "Rainbow Bird", rarity: "Epic", ability: "Prism Dance",
+          desc: "Playful & radiant • Multi-color aura", cost: 26, wingShape: "swept", animStyle: "dance",
+          fallStyle: "float", wingSpeed: 5, trailColor: "#f472b6",
+          palette: { O: "#18181b", D: "#ef4444", M: "#facc15", L: "#22c55e", W: "#38bdf8", E: "#ffffff", K: "#09090b", B: "#f97316" },
+          altSkin: { O: "#09090b", D: "#a855f7", M: "#ec4899", L: "#38bdf8", W: "#fde047", E: "#ffffff", K: "#09090b", B: "#22c55e" }
+        },
+        {
+          id: "phoenix", name: "Solar Phoenix", rarity: "Legendary", ability: "Ember Dive",
+          desc: "Bold & fiery • Flame crest & ember trail", cost: 34, wingShape: "dart", animStyle: "swoop",
+          fallStyle: "dive", wingSpeed: 4, trailColor: "#fb923c",
+          palette: { O: "#431407", D: "#dc2626", M: "#f97316", L: "#fde047", W: "#fef9c3", E: "#ffffff", K: "#09090b", B: "#facc15" },
+          altSkin: { O: "#172554", D: "#1d4ed8", M: "#06b6d4", L: "#bae6fd", W: "#ffffff", E: "#fef08a", K: "#09090b", B: "#38bdf8" }
+        },
+        {
+          id: "starlight", name: "Starlight Owl", rarity: "Legendary", ability: "Cosmic Glide",
+          desc: "Calm & wise • Cosmic plum & star aura", cost: 42, wingShape: "broad", animStyle: "glide",
+          fallStyle: "float", wingSpeed: 6, trailColor: "#c084fc",
+          palette: { O: "#09090b", D: "#4c1d95", M: "#7e22ce", L: "#e9d5ff", W: "#fef08a", E: "#fde047", K: "#09090b", B: "#f59e0b" },
+          altSkin: { O: "#042f2e", D: "#0f766e", M: "#14b8a6", L: "#ccfbf1", W: "#fef08a", E: "#ffffff", K: "#09090b", B: "#fbbf24" }
+        },
+        {
+          id: "goldenlegend", name: "Golden Legendary Bird", rarity: "Legendary", ability: "Midas Wings",
+          desc: "Crown of Loxton • Pure gold radiance", cost: 55, wingShape: "swept", animStyle: "dance",
+          fallStyle: "float", wingSpeed: 4, trailColor: "#fef08a",
+          palette: { O: "#422006", D: "#ca8a04", M: "#facc15", L: "#fef08a", W: "#fef9c3", E: "#ffffff", K: "#09090b", B: "#f59e0b" },
+          altSkin: { O: "#1e1b4b", D: "#eab308", M: "#fde047", L: "#ffffff", W: "#38bdf8", E: "#ffffff", K: "#09090b", B: "#facc15" }
+        }
+      ];
+
+      const PIPE_STYLES = [
+        { id: "classic", name: "Classic Green", desc: "Retro emerald pipe", cost: 0, main: "#2ecc71", hi: "#58d68d", sh: "#239b56", border: "#145a32", pattern: "solid" },
+        { id: "ember", name: "Ember Pillar", desc: "Brick-banded pillar", cost: 6, main: "#ea580c", hi: "#fb923c", sh: "#9a3412", border: "#431407", pattern: "bricks" },
+        { id: "frost", name: "Frost Column", desc: "Icy crystal trim", cost: 10, main: "#0284c7", hi: "#7dd3fc", sh: "#0369a1", border: "#0c4a6e", pattern: "stripes" },
+        { id: "gold", name: "Gold Pillar", desc: "Gleaming bullion column", cost: 16, main: "#eab308", hi: "#fef08a", sh: "#ca8a04", border: "#713f12", pattern: "bricks" },
+        { id: "void", name: "Void Spire", desc: "Neon violet spire", cost: 20, main: "#6d28d9", hi: "#c084fc", sh: "#4c1d95", border: "#2e1065", pattern: "stripes" }
+      ];
+
+      function getTodayKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      function getYesterdayKey() {
+        const d = new Date(Date.now() - 86400000);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      function getWeekKey() {
+        const now = new Date();
+        const oneJan = new Date(now.getFullYear(), 0, 1);
+        const days = Math.floor((now - oneJan) / 86400000);
+        const week = Math.ceil((days + oneJan.getDay() + 1) / 7);
+        return `${now.getFullYear()}-W${week}`;
+      }
+
+      function getSeasonalTheme() {
+        const m = new Date().getMonth() + 1;
+        if (m >= 3 && m <= 5) return "Spring";
+        if (m >= 6 && m <= 8) return "Summer";
+        if (m >= 9 && m <= 11) return "Autumn";
+        return "Winter";
+      }
+
+      function getBirdLevel(xp) {
+        return Math.min(5, 1 + Math.floor((xp || 0) / 15));
+      }
+
+      function defaultSaveState() {
+        return {
+          best: 0,
+          totalCoins: 0,
+          mysteryEggs: 1,
+          birdXp: { katniss: 0 },
+          unlockedBirds: ["katniss"],
+          equippedBird: "katniss",
+          altSkinBirds: [],
+          unlockedWorlds: ["forest"],
+          equippedWorld: "forest",
+          weatherMode: "dynamic",
+          unlockedPipes: ["classic"],
+          equippedPipe: "classic",
+          unlockedAchievements: [],
+          unlockedSecrets: [],
+          weeklyKey: getWeekKey(),
+          weeklyCoins: 0,
+          weeklyRuns: 0,
+          claimedWeekly: [],
+          dailyStreak: 0,
+          longestStreak: 0,
+          bestSurvivalSec: 0,
+          mostCoinsRun: 0,
+          totalRuns: 0,
+          scoreHistory: [],
+          lastClaimDate: "",
+          sfxOn: true,
+          musicOn: true,
+          eventsOn: true,
+          speedMult: 1
+        };
+      }
+
+      function loadSave() {
+        const def = defaultSaveState();
+        let raw = null;
+        try { const ls = localStorage.getItem("flappyAviarySave_v40"); if (ls) raw = JSON.parse(ls); } catch (_) {}
+        if (!raw) {
+          try {
+            const m = document.cookie.match(/(?:^|;\s*)aviary_v40=([^;]+)/);
+            if (m) raw = JSON.parse(decodeURIComponent(m[1]));
+          } catch (_) {}
+        }
+        if (!raw) {
+          try {
+            if (window.name && window.name.startsWith("AVIARY_V40:")) {
+              raw = JSON.parse(window.name.slice("AVIARY_V40:".length));
+            }
+          } catch (_) {}
+        }
+        if (!raw || typeof raw !== "object") return def;
+
+        const unlockedBirds = Array.isArray(raw.unlockedBirds)
+          ? Array.from(new Set(["katniss", ...raw.unlockedBirds.filter((id) => BIRDS.some((b) => b.id === id))]))
+          : ["katniss"];
+        const unlockedWorlds = Array.isArray(raw.unlockedWorlds)
+          ? Array.from(new Set(["forest", ...raw.unlockedWorlds.filter((id) => WORLDS.some((w) => w.id === id))]))
+          : ["forest"];
+        const unlockedPipes = Array.isArray(raw.unlockedPipes)
+          ? Array.from(new Set(["classic", ...raw.unlockedPipes.filter((id) => PIPE_STYLES.some((p) => p.id === id))]))
+          : ["classic"];
+
+        const currentWeek = getWeekKey();
+        const sameWeek = raw.weeklyKey === currentWeek;
+        const validMults = [0.75, 1, 1.35, 1.7];
+        const validWeathers = ["dynamic", "clear", "rain", "snowstorm", "thunder"];
+
+        return {
+          best: typeof raw.best === "number" ? Math.max(0, raw.best) : 0,
+          totalCoins: typeof raw.totalCoins === "number" ? Math.max(0, raw.totalCoins) : 0,
+          mysteryEggs: typeof raw.mysteryEggs === "number" ? Math.max(0, raw.mysteryEggs) : 0,
+          birdXp: raw.birdXp && typeof raw.birdXp === "object" ? raw.birdXp : { katniss: 0 },
+          unlockedBirds,
+          equippedBird: unlockedBirds.includes(raw.equippedBird) ? raw.equippedBird : "katniss",
+          altSkinBirds: Array.isArray(raw.altSkinBirds) ? raw.altSkinBirds.filter((id) => unlockedBirds.includes(id)) : [],
+          unlockedWorlds,
+          equippedWorld: unlockedWorlds.includes(raw.equippedWorld) ? raw.equippedWorld : "forest",
+          weatherMode: validWeathers.includes(raw.weatherMode) ? raw.weatherMode : "dynamic",
+          unlockedPipes,
+          equippedPipe: unlockedPipes.includes(raw.equippedPipe) ? raw.equippedPipe : "classic",
+          unlockedAchievements: Array.isArray(raw.unlockedAchievements) ? raw.unlockedAchievements : [],
+          unlockedSecrets: Array.isArray(raw.unlockedSecrets) ? raw.unlockedSecrets : [],
+          weeklyKey: currentWeek,
+          weeklyCoins: sameWeek && typeof raw.weeklyCoins === "number" ? raw.weeklyCoins : 0,
+          weeklyRuns: sameWeek && typeof raw.weeklyRuns === "number" ? raw.weeklyRuns : 0,
+          claimedWeekly: sameWeek && Array.isArray(raw.claimedWeekly) ? raw.claimedWeekly : [],
+          dailyStreak: typeof raw.dailyStreak === "number" ? Math.max(0, Math.min(7, raw.dailyStreak)) : 0,
+          longestStreak: typeof raw.longestStreak === "number" ? Math.max(0, raw.longestStreak) : 0,
+          bestSurvivalSec: typeof raw.bestSurvivalSec === "number" ? Math.max(0, raw.bestSurvivalSec) : 0,
+          mostCoinsRun: typeof raw.mostCoinsRun === "number" ? Math.max(0, raw.mostCoinsRun) : 0,
+          totalRuns: typeof raw.totalRuns === "number" ? Math.max(0, raw.totalRuns) : 0,
+          scoreHistory: Array.isArray(raw.scoreHistory) ? raw.scoreHistory.slice(0, 8) : [],
+          lastClaimDate: typeof raw.lastClaimDate === "string" ? raw.lastClaimDate : "",
+          sfxOn: typeof raw.sfxOn === "boolean" ? raw.sfxOn : true,
+          musicOn: typeof raw.musicOn === "boolean" ? raw.musicOn : true,
+          eventsOn: typeof raw.eventsOn === "boolean" ? raw.eventsOn : true,
+          speedMult: validMults.includes(Number(raw.speedMult)) ? Number(raw.speedMult) : 1
+        };
+      }
+
+      function persistSave() {
+        const payload = JSON.stringify({
+          best: bestScore,
+          totalCoins,
+          mysteryEggs,
+          birdXp,
+          unlockedBirds: Array.from(unlockedBirds),
+          equippedBird,
+          altSkinBirds: Array.from(altSkinBirds),
+          unlockedWorlds: Array.from(unlockedWorlds),
+          equippedWorld,
+          weatherMode,
+          unlockedPipes: Array.from(unlockedPipes),
+          equippedPipe,
+          unlockedAchievements: Array.from(unlockedAchievements),
+          unlockedSecrets: Array.from(unlockedSecrets),
+          weeklyKey: getWeekKey(),
+          weeklyCoins,
+          weeklyRuns,
+          claimedWeekly: Array.from(claimedWeekly),
+          dailyStreak,
+          longestStreak,
+          bestSurvivalSec,
+          mostCoinsRun,
+          totalRuns,
+          scoreHistory,
+          lastClaimDate,
+          sfxOn,
+          musicOn,
+          eventsOn,
+          speedMult: speedMultiplier
+        });
+        try { localStorage.setItem("flappyAviarySave_v40", payload); } catch (_) {}
+        try { document.cookie = "aviary_v40=" + encodeURIComponent(payload) + "; path=/; max-age=31536000; SameSite=Lax"; } catch (_) {}
+        try { window.name = "AVIARY_V40:" + payload; } catch (_) {}
+      }
+
+      const init = loadSave();
+      let bestScore = init.best;
+      let totalCoins = init.totalCoins;
+      let mysteryEggs = init.mysteryEggs;
+      let birdXp = Object.assign({}, init.birdXp);
+      let unlockedBirds = new Set(init.unlockedBirds);
+      let equippedBird = init.equippedBird;
+      let altSkinBirds = new Set(init.altSkinBirds);
+      let unlockedWorlds = new Set(init.unlockedWorlds);
+      let equippedWorld = init.equippedWorld;
+      let weatherMode = init.weatherMode;
+      let unlockedPipes = new Set(init.unlockedPipes);
+      let equippedPipe = init.equippedPipe;
+      let unlockedAchievements = new Set(init.unlockedAchievements);
+      let unlockedSecrets = new Set(init.unlockedSecrets);
+      let weeklyCoins = init.weeklyCoins;
+      let weeklyRuns = init.weeklyRuns;
+      let claimedWeekly = new Set(init.claimedWeekly);
+      let dailyStreak = init.dailyStreak;
+      let longestStreak = init.longestStreak;
+      let bestSurvivalSec = init.bestSurvivalSec;
+      let mostCoinsRun = init.mostCoinsRun;
+      let totalRuns = init.totalRuns;
+      let scoreHistory = init.scoreHistory.slice();
+      let lastClaimDate = init.lastClaimDate;
+      let sfxOn = init.sfxOn;
+      let musicOn = init.musicOn;
+      let eventsOn = init.eventsOn;
+      let speedMultiplier = init.speedMult;
+
+      // Modes: "loading" | "home" | "playing" | "gameover"
+      let mode = "loading";
+      let isPaused = false;
+      const loadingStartTime = performance.now();
+      let loadingProgress = 0;
+
+      let score = 0;
+      let runCoins = 0;
+      let runSurvivalFrames = 0;
+      let newRecordThisRun = false;
+      let frameAccumulator = 0;
+      let flapAnimTimer = 0;
+      let animClock = 0;
+      let scrollOffset = 0;
+      let lightningFlash = 0;
+      let toastBanner = null;
+
+      let shieldTimer = 0;
+      let magnetTimer = 0;
+      let slowMoTimer = 0;
+      let doubleCoinsTimer = 0;
+      let invincibilityTimer = 0;
+      let bonusRoundTimer = 0;
+      let pipes = [];
+      let powerUps = [];
+      let particles = [];
+
+      let audioCtx = null;
+      let musicStepTimer = 0;
+      let musicNoteIdx = 0;
+
+      function playSfx(freq, duration, type = "square", gainVal = 0.035) {
+        if (!sfxOn) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+
+      function tickWorldMusic() {
+        if (!musicOn || isAnyOverlayOpen() || isPaused || mode === "loading") return;
+        musicStepTimer += 1;
+        if (musicStepTimer % 28 !== 0) return;
+        const w = getEquippedWorldObj();
+        const scale = [1, 1.25, 1.5, 1.333];
+        const freq = w.noteFreq * scale[musicNoteIdx % scale.length];
+        musicNoteIdx++;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.012, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.23);
+        } catch (_) {}
+      }
+
+      const BIRD_BODY = [
+        ".....OO.........",
+        "....ODMO........",
+        "...OMMMMO.......",
+        ".OOOMMMEWO......",
+        "ODWWMMMKEBBO....",
+        "ODWWMMLLLLBBBO..",
+        ".ODWWMMMMMBBO...",
+        "..OOOMMMMOO.....",
+        "....OOOOOO......"
+      ];
+
+      const WING_SHAPES = {
+        classic: {
+          up: ["......OOWWO.....", ".....ODMMMWO....", "......OOOOOO...."],
+          mid: ["................", ".....OOWWMWO....", "......ODMMMO....", ".......OOOO....."],
+          down: ["................", ".......OOWWO....", "......ODMMMWO...", ".......OOOOOO..."]
+        },
+        broad: {
+          up: [".....OOOWWOO....", "....ODMMMMMWO...", ".....OOOOOOOO..."],
+          mid: ["................", "....OOWWMMMWO...", ".....ODMMMMO....", "......OOOOOO...."],
+          down: ["................", "......OOWWOO....", ".....ODMMMMWO...", "......OOOOOOOO.."]
+        },
+        swept: {
+          up: [".....OOWWWWO....", "....ODMMMMMWO...", ".....OOOOOOO...."],
+          mid: ["................", "....OOWWMMMWO...", ".....ODMMMWO....", ".......OOOOO...."],
+          down: ["................", "......OOWWWWO...", ".....ODMMMMWO...", ".......OOOOOO..."]
+        },
+        dart: {
+          up: [".......OOWWO....", "......ODMMMWO...", ".......OOOOOO..."],
+          mid: ["................", "......OOWWMWO...", ".......ODMMO....", "........OOOO...."],
+          down: ["................", "........OOWWO...", ".......ODMMMWO..", "........OOOOOO.."]
+        }
+      };
+
+      const bird = { x: 96, y: 255, radius: 17, vy: 0 };
+
+      const HOME_BUTTONS = {
+        play: { x: 80, y: 310, w: 240, h: 46, label: "PLAY", bg: "#22c55e", hi: "#4ade80", sh: "#15803d", text: "#052e16" },
+        worlds: { x: 80, y: 362, w: 114, h: 36, label: "WORLDS", bg: "#14b8a6", hi: "#5eead4", sh: "#0f766e", text: "#042f2e" },
+        shop: { x: 206, y: 362, w: 114, h: 36, label: "SHOP & EGGS", bg: "#facc15", hi: "#fef08a", sh: "#ca8a04", text: "#1e1b18" },
+        collection: { x: 80, y: 404, w: 114, h: 36, label: "AVIARY", bg: "#38bdf8", hi: "#7dd3fc", sh: "#0284c7", text: "#082f49" },
+        daily: { x: 206, y: 404, w: 114, h: 36, label: "REWARDS", bg: "#fb923c", hi: "#fdba74", sh: "#c2410c", text: "#1e1b18" },
+        achievements: { x: 80, y: 446, w: 114, h: 34, label: "AWARDS", bg: "#c084fc", hi: "#e9d5ff", sh: "#7e22ce", text: "#1e1b18" },
+        records: { x: 206, y: 446, w: 114, h: 34, label: "RECORDS", bg: "#f472b6", hi: "#fbcfe8", sh: "#be185d", text: "#1e1b18" },
+        settings: { x: 80, y: 486, w: 240, h: 32, label: "SETTINGS", bg: "#cbd5e1", hi: "#f1f5f9", sh: "#64748b", text: "#0f172a" }
+      };
+
+      const SKIP_BUTTON = {
+        x: 140, y: 492, w: 120, h: 34, label: "SKIP >>",
+        bg: "#334155", hi: "#475569", sh: "#1e293b", text: "#f8fafc"
+      };
+
+      function getEquippedBirdObj() {
+        return BIRDS.find((b) => b.id === equippedBird) || BIRDS[0];
+      }
+
+      function getActiveBirdPalette(birdObj) {
+        if (altSkinBirds.has(birdObj.id) && birdObj.altSkin) return birdObj.altSkin;
+        return birdObj.palette;
+      }
+
+      function getEquippedWorldObj() {
+        return WORLDS.find((w) => w.id === equippedWorld) || WORLDS[0];
+      }
+
+      function getEquippedPipeObj() {
+        return PIPE_STYLES.find((p) => p.id === equippedPipe) || PIPE_STYLES[0];
+      }
+
+      function getCurrentWeather() {
+        if (!eventsOn) return "clear";
+        if (weatherMode !== "dynamic") return weatherMode;
+        const cycle = ["clear", "rain", "snowstorm", "thunder"];
+        return cycle[Math.floor(animClock / 540) % cycle.length];
+      }
+
+      function gainBirdXp(birdId, amount) {
+        const prevXp = birdXp[birdId] || 0;
+        const prevLv = getBirdLevel(prevXp);
+        const nextXp = prevXp + amount;
+        birdXp[birdId] = nextXp;
+        const nextLv = getBirdLevel(nextXp);
+        if (nextLv > prevLv) {
+          const bObj = BIRDS.find((b) => b.id === birdId);
+          const stageLabel = nextLv >= 4 ? "EVOLVED!" : `Level ${nextLv}!`;
+          triggerToast(`${bObj ? bObj.name : birdId} ${stageLabel}`, `Evolution Stage ${nextLv}`);
+          playSfx(960, 0.16, "triangle", 0.05);
+        }
+      }
+
+      function spawnBurst(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 1.2 + Math.random() * 2.4;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            color,
+            life: 24 + Math.floor(Math.random() * 12)
+          });
+        }
+      }
+
+      function triggerToast(title, subtitle) {
+        toastBanner = { title, subtitle, timer: 175 };
+      }
+
+      function canClaimDailyToday() {
+        return lastClaimDate !== getTodayKey();
+      }
+
+      function getNextStreakDayNumber() {
+        const today = getTodayKey();
+        const yesterday = getYesterdayKey();
+        if (lastClaimDate === today) return Math.max(1, dailyStreak || 1);
+        if (lastClaimDate === yesterday) return (dailyStreak % 7) + 1;
+        return 1;
+      }
+
+      function claimDailyReward() {
+        if (!canClaimDailyToday()) return;
+        const dayNum = getNextStreakDayNumber();
+        const streakBonus = dayNum === 7 ? 10 : 0;
+        const reward = (DAILY_REWARD_AMOUNTS[dayNum - 1] || 5) + streakBonus;
+        dailyStreak = dayNum;
+        if (dailyStreak > longestStreak) longestStreak = dailyStreak;
+        lastClaimDate = getTodayKey();
+        totalCoins += reward;
+        if (dayNum % 3 === 0) mysteryEggs += 1;
+        persistSave();
+        playSfx(780, 0.14, "triangle", 0.05);
+        triggerToast(`Day ${dayNum} Gift!`, `+${reward} Coins${dayNum % 3 === 0 ? " + 1 Mystery Egg!" : ""}`);
+        renderDailyPanel();
+      }
+
+      function buyMysteryEgg() {
+        if (totalCoins < EGG_COST) return;
+        totalCoins -= EGG_COST;
+        mysteryEggs += 1;
+        persistSave();
+        playSfx(700, 0.1, "triangle");
+        hatchResultText.textContent = "Bought 1 Mystery Egg! Tap HATCH MYSTERY EGG.";
+        renderShop();
+      }
+
+      function hatchMysteryEgg() {
+        if (mysteryEggs <= 0) return;
+        mysteryEggs -= 1;
+        const lockedPool = BIRDS.filter((b) => !unlockedBirds.has(b.id));
+        if (lockedPool.length > 0) {
+          const picked = lockedPool[Math.floor(Math.random() * lockedPool.length)];
+          unlockedBirds.add(picked.id);
+          equippedBird = picked.id;
+          birdXp[picked.id] = birdXp[picked.id] || 0;
+          hatchResultText.textContent = `Hatched ${picked.name} (${picked.rarity})!`;
+          triggerToast(`Hatched: ${picked.name}!`, `${picked.rarity} bird unlocked`);
+        } else {
+          totalCoins += 15;
+          hatchResultText.textContent = "All birds unlocked! Hatched +15 Bonus Coins!";
+          triggerToast("Golden Egg Bonus!", "+15 Coins hatched");
+        }
+        if (!unlockedSecrets.has("sec_hatch")) {
+          unlockedSecrets.add("sec_hatch");
+          totalCoins += 14;
+        }
+        persistSave();
+        playSfx(940, 0.18, "triangle", 0.05);
+        renderShop();
+      }
+
+      function checkAchievementsAndSecrets() {
+        for (const ach of ACHIEVEMENTS) {
+          if (!unlockedAchievements.has(ach.id) && score >= ach.target) {
+            unlockedAchievements.add(ach.id);
+            totalCoins += ach.reward;
+            playSfx(920, 0.16, "triangle", 0.05);
+            triggerToast(`Award: ${ach.title}`, `+${ach.reward} Coins (${ach.target} pts)`);
+          }
+        }
+        if (!unlockedSecrets.has("sec_coins15") && totalCoins >= 15) {
+          unlockedSecrets.add("sec_coins15");
+          totalCoins += 12;
+          triggerToast("Secret: Treasure Hunter", "+12 Coins!");
+        }
+        if (!unlockedSecrets.has("sec_turbo") && speedMultiplier >= 1.7 && score >= 10) {
+          unlockedSecrets.add("sec_turbo");
+          totalCoins += 15;
+          triggerToast("Secret: Turbo Pilot", "+15 Coins!");
+        }
+        if (!unlockedSecrets.has("sec_worlds3") && unlockedWorlds.size >= 3) {
+          unlockedSecrets.add("sec_worlds3");
+          totalCoins += 15;
+          triggerToast("Secret: World Traveler", "+15 Coins!");
+        }
+        for (const wk of WEEKLY_CHALLENGES) {
+          if (!claimedWeekly.has(wk.id)) {
+            const prog = wk.id === "wk_coins25" ? weeklyCoins : weeklyRuns;
+            if (prog >= wk.target) {
+              claimedWeekly.add(wk.id);
+              totalCoins += wk.reward;
+              triggerToast(`Weekly: ${wk.title}`, `+${wk.reward} Coins!`);
+            }
+          }
+        }
+      }
+
+      function syncSpeedUI() {
+        document.querySelectorAll(".speed-btn[data-mult]").forEach((btn) => {
+          const val = Number(btn.dataset.mult);
+          btn.classList.toggle("active", Math.abs(val - speedMultiplier) < 0.01);
+        });
+        const map = { 0.75: "Slow (0.75x)", 1: "Normal (1.0x)", 1.35: "Fast (1.35x)", 1.7: "Turbo (1.7x)" };
+        settingsSpeedLabel.textContent = map[speedMultiplier] || `${speedMultiplier}x`;
+      }
+
+      function syncWeatherUI() {
+        document.querySelectorAll("#weatherModeRow .speed-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.weather === weatherMode);
+        });
+      }
+
+      function syncSettingsUI() {
+        syncSpeedUI();
+        sfxToggleBtn.textContent = sfxOn ? "ON" : "OFF";
+        sfxToggleBtn.classList.toggle("off", !sfxOn);
+        musicToggleBtn.textContent = musicOn ? "ON" : "OFF";
+        musicToggleBtn.classList.toggle("off", !musicOn);
+        eventsToggleBtn.textContent = eventsOn ? "ON" : "OFF";
+        eventsToggleBtn.classList.toggle("off", !eventsOn);
+        settingsSaveSummary.textContent = `Best: ${bestScore} • Coins: ${totalCoins}`;
+      }
+
+      function syncTopBarVisibility() {
+        if (mode === "loading" || mode === "home") {
+          gameTopBar.classList.add("hidden");
+          bottomHint.textContent = mode === "loading"
+            ? "Loxton Studio • Created by Jea • Entering homescreen in 10s"
+            : `Flappy Aviary 4.0 • ${getSeasonalTheme()} Theme • Tap PLAY or explore`;
+        } else {
+          gameTopBar.classList.remove("hidden");
+          bottomHint.textContent = "Click, tap, or Space to flap • P or Esc to pause";
+        }
+      }
+
+      function renderWorldsSelector() {
+        worldsHeaderText.textContent = `WORLDS & WEATHER • ${totalCoins} COINS`;
+        syncWeatherUI();
+        worldsSelectorGrid.innerHTML = "";
+        for (const w of WORLDS) {
+          const owned = unlockedWorlds.has(w.id);
+          const isEquipped = equippedWorld === w.id;
+          const canAfford = totalCoins >= w.cost;
+
+          const card = document.createElement("div");
+          card.className = "card" + (isEquipped ? " equipped" : owned ? "" : " locked");
+
+          const badge = document.createElement("span");
+          badge.className = "rarity-tag " + (owned ? "tag-unlocked" : "tag-locked");
+          badge.textContent = owned ? "UNLOCKED" : `LOCKED • ${w.cost}c`;
+
+          const top = document.createElement("div");
+          top.innerHTML = `<div class="card-title">${w.name}</div><div class="card-sub">${w.desc}</div>`;
+          top.insertBefore(badge, top.firstChild);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "card-btn";
+          if (isEquipped) {
+            btn.textContent = "Active";
+            btn.classList.add("equipped-btn");
+          } else if (owned) {
+            btn.textContent = "Travel Here";
+            btn.addEventListener("click", () => {
+              equippedWorld = w.id;
+              persistSave();
+              playSfx(580, 0.08, "triangle");
+              renderWorldsSelector();
+            });
+          } else {
+            btn.textContent = `Unlock (${w.cost}c)`;
+            btn.classList.add("buy");
+            btn.disabled = !canAfford;
+            btn.addEventListener("click", () => {
+              if (totalCoins < w.cost) return;
+              totalCoins -= w.cost;
+              unlockedWorlds.add(w.id);
+              equippedWorld = w.id;
+              checkAchievementsAndSecrets();
+              persistSave();
+              playSfx(760, 0.12, "triangle", 0.05);
+              renderWorldsSelector();
+            });
+          }
+
+          card.appendChild(top);
+          card.appendChild(btn);
+          worldsSelectorGrid.appendChild(card);
+        }
+      }
+
+      function renderShop() {
+        shopCoinsText.textContent = `COIN SHOP • ${totalCoins} COINS`;
+        eggCountLabel.textContent = `Mystery Eggs: ${mysteryEggs}`;
+        buyEggBtn.disabled = totalCoins < EGG_COST;
+        hatchEggBtn.disabled = mysteryEggs <= 0;
+
+        birdsGrid.innerHTML = "";
+        for (const item of BIRDS) {
+          const owned = unlockedBirds.has(item.id);
+          const isEquipped = equippedBird === item.id;
+          const canAfford = totalCoins >= item.cost;
+
+          const card = document.createElement("div");
+          card.className = "card" + (isEquipped ? " equipped" : item.rarity === "Legendary" ? " legendary-card" : item.rarity === "Epic" ? " epic-card" : item.rarity === "Rare" ? " rare-card" : "");
+
+          const rClass = item.rarity === "Legendary" ? "tag-legendary" : item.rarity === "Epic" ? "tag-epic" : item.rarity === "Rare" ? "tag-rare" : "tag-common";
+          const top = document.createElement("div");
+          top.innerHTML = `<span class="rarity-tag ${rClass}">${item.rarity.toUpperCase()}</span><div class="card-title">${item.name}</div><div class="card-sub">${item.ability} • ${item.desc}</div>`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "card-btn";
+          if (isEquipped) {
+            btn.textContent = "Equipped";
+            btn.classList.add("equipped-btn");
+          } else if (owned) {
+            btn.textContent = "Equip";
+            btn.addEventListener("click", () => {
+              equippedBird = item.id;
+              persistSave();
+              renderShop();
+            });
+          } else {
+            btn.textContent = `Buy (${item.cost}c)`;
+            btn.classList.add("buy");
+            btn.disabled = !canAfford;
+            btn.addEventListener("click", () => {
+              if (totalCoins < item.cost) return;
+              totalCoins -= item.cost;
+              unlockedBirds.add(item.id);
+              equippedBird = item.id;
+              birdXp[item.id] = birdXp[item.id] || 0;
+              persistSave();
+              renderShop();
+            });
+          }
+          card.appendChild(top);
+          card.appendChild(btn);
+          birdsGrid.appendChild(card);
+        }
+
+        worldsGrid.innerHTML = "";
+        for (const w of WORLDS) {
+          const owned = unlockedWorlds.has(w.id);
+          const isEquipped = equippedWorld === w.id;
+          const canAfford = totalCoins >= w.cost;
+          const card = document.createElement("div");
+          card.className = "card" + (isEquipped ? " equipped" : "");
+          card.innerHTML = `<div><div class="card-title">${w.name}</div><div class="card-sub">${w.desc}</div></div>`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "card-btn";
+          if (isEquipped) { btn.textContent = "Active"; btn.classList.add("equipped-btn"); }
+          else if (owned) {
+            btn.textContent = "Select";
+            btn.addEventListener("click", () => { equippedWorld = w.id; persistSave(); renderShop(); });
+          } else {
+            btn.textContent = `Buy (${w.cost}c)`; btn.classList.add("buy"); btn.disabled = !canAfford;
+            btn.addEventListener("click", () => {
+              if (totalCoins < w.cost) return;
+              totalCoins -= w.cost; unlockedWorlds.add(w.id); equippedWorld = w.id;
+              checkAchievementsAndSecrets(); persistSave(); renderShop();
+            });
+          }
+          card.appendChild(btn);
+          worldsGrid.appendChild(card);
+        }
+
+        pipesGrid.innerHTML = "";
+        for (const pipe of PIPE_STYLES) {
+          const owned = unlockedPipes.has(pipe.id);
+          const isEquipped = equippedPipe === pipe.id;
+          const canAfford = totalCoins >= pipe.cost;
+          const card = document.createElement("div");
+          card.className = "card" + (isEquipped ? " equipped" : "");
+          card.innerHTML = `<div><div class="card-title">${pipe.name}</div><div class="card-sub">${pipe.desc}</div></div>`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "card-btn";
+          if (isEquipped) { btn.textContent = "Equipped"; btn.classList.add("equipped-btn"); }
+          else if (owned) {
+            btn.textContent = "Equip";
+            btn.addEventListener("click", () => { equippedPipe = pipe.id; persistSave(); renderShop(); });
+          } else {
+            btn.textContent = `Buy (${pipe.cost}c)`; btn.classList.add("buy"); btn.disabled = !canAfford;
+            btn.addEventListener("click", () => {
+              if (totalCoins < pipe.cost) return;
+              totalCoins -= pipe.cost; unlockedPipes.add(pipe.id); equippedPipe = pipe.id;
+              persistSave(); renderShop();
+            });
+          }
+          card.appendChild(btn);
+          pipesGrid.appendChild(card);
+        }
+      }
+
+      function renderCollection() {
+        collectionHeaderText.textContent = `AVIARY (${unlockedBirds.size} / ${BIRDS.length})`;
+        collectionGrid.innerHTML = "";
+        for (const item of BIRDS) {
+          const owned = unlockedBirds.has(item.id);
+          const isEquipped = equippedBird === item.id;
+          const hasAlt = altSkinBirds.has(item.id);
+          const xp = birdXp[item.id] || 0;
+          const lv = getBirdLevel(xp);
+
+          const card = document.createElement("div");
+          card.className = "card" + (isEquipped ? " equipped" : item.rarity === "Legendary" ? " legendary-card" : item.rarity === "Epic" ? " epic-card" : item.rarity === "Rare" ? " rare-card" : "") + (owned ? "" : " locked");
+
+          const badgeText = owned
+            ? `${item.rarity.toUpperCase()} • LV.${lv} (${xp} XP)`
+            : `${item.rarity.toUpperCase()} • ${item.cost}c`;
+
+          const top = document.createElement("div");
+          top.innerHTML = `<span class="rarity-tag ${owned ? "tag-unlocked" : "tag-locked"}">${badgeText}</span><div class="card-title">${item.name}</div><div class="card-sub">${item.ability} • ${item.desc}</div>`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "card-btn";
+          if (!owned) {
+            btn.textContent = "Shop / Egg";
+            btn.classList.add("buy");
+            btn.addEventListener("click", () => { closeAllOverlays(); openShop(); });
+          } else if (!isEquipped) {
+            btn.textContent = "Equip Bird";
+            btn.addEventListener("click", () => { equippedBird = item.id; persistSave(); renderCollection(); });
+          } else {
+            btn.textContent = hasAlt ? "Skin: Alt" : "Skin: Classic";
+            btn.classList.add("skin-btn");
+            btn.addEventListener("click", () => {
+              if (altSkinBirds.has(item.id)) altSkinBirds.delete(item.id);
+              else altSkinBirds.add(item.id);
+              persistSave(); renderCollection();
+            });
+          }
+          card.appendChild(top);
+          card.appendChild(btn);
+          collectionGrid.appendChild(card);
+        }
+      }
+
+      function renderDailyPanel() {
+        const canClaim = canClaimDailyToday();
+        const nextDay = getNextStreakDayNumber();
+        const bonus = nextDay === 7 ? 10 : 0;
+        const rewardAmt = (DAILY_REWARD_AMOUNTS[nextDay - 1] || 5) + bonus;
+
+        dailyHeaderText.textContent = `REWARDS • ${totalCoins} COINS`;
+        dailyStreakLabel.textContent = `Streak: Day ${nextDay}/7 (Best: ${longestStreak})`;
+        dailyStatusLabel.textContent = canClaim ? `+${rewardAmt}c Ready` : "Claimed";
+        claimRewardBtn.disabled = !canClaim;
+        claimRewardBtn.textContent = canClaim ? `CLAIM +${rewardAmt} COINS` : "CLAIMED FOR TODAY";
+
+        dailyDaysGrid.innerHTML = "";
+        for (let i = 0; i < 7; i++) {
+          const dayNum = i + 1;
+          const isClaimed = dayNum <= dailyStreak && (lastClaimDate === getTodayKey() || lastClaimDate === getYesterdayKey() || dayNum < nextDay);
+          const isTodayTarget = canClaim && dayNum === nextDay;
+          const amt = DAILY_REWARD_AMOUNTS[i] + (dayNum === 7 ? 10 : 0);
+          const box = document.createElement("div");
+          box.className = "day-box" + (isClaimed ? " claimed" : "") + (isTodayTarget ? " today" : "");
+          box.innerHTML = `<div style="font-weight:700;color:#fde047;">Day ${dayNum}</div><div>+${amt}c</div><div style="font-size:0.58rem;color:#94a3b8;">${dayNum % 3 === 0 ? "+Egg" : isClaimed ? "Done" : isTodayTarget ? "Today" : "Next"}</div>`;
+          dailyDaysGrid.appendChild(box);
+        }
+
+        weeklyList.innerHTML = "";
+        for (const wk of WEEKLY_CHALLENGES) {
+          const done = claimedWeekly.has(wk.id);
+          const cur = wk.id === "wk_coins25" ? Math.min(wk.target, weeklyCoins) : Math.min(wk.target, weeklyRuns);
+          const row = document.createElement("div");
+          row.className = "ach-item" + (done ? " done" : "");
+          row.innerHTML = `<div><div class="card-title">${wk.title} ${done ? "✓" : ""}</div><div class="card-sub">${wk.desc} (${cur}/${wk.target})</div></div><div class="ach-reward">${done ? "DONE" : `+${wk.reward}c`}</div>`;
+          weeklyList.appendChild(row);
+        }
+      }
+
+      function renderAchievementsPanel() {
+        const totalDone = unlockedAchievements.size + unlockedSecrets.size;
+        const totalCount = ACHIEVEMENTS.length + SECRET_CHALLENGES.length;
+        achievementsHeaderText.textContent = `AWARDS & SECRETS (${totalDone}/${totalCount})`;
+
+        achievementsList.innerHTML = "";
+        for (const ach of ACHIEVEMENTS) {
+          const done = unlockedAchievements.has(ach.id);
+          const row = document.createElement("div");
+          row.className = "ach-item" + (done ? " done" : "");
+          row.innerHTML = `<div><div class="card-title">${ach.title} ${done ? "✓" : ""}</div><div class="card-sub">${ach.desc}</div></div><div class="ach-reward">${done ? "CLAIMED" : `+${ach.reward}c`}</div>`;
+          achievementsList.appendChild(row);
+        }
+
+        secretsList.innerHTML = "";
+        for (const sec of SECRET_CHALLENGES) {
+          const done = unlockedSecrets.has(sec.id);
+          const row = document.createElement("div");
+          row.className = "ach-item" + (done ? " done" : "");
+          row.innerHTML = `<div><div class="card-title">${done ? sec.title : "??? Secret Challenge"} ${done ? "✓" : ""}</div><div class="card-sub">${done ? sec.desc : "Keep flying, hatching & unlocking to discover"}</div></div><div class="ach-reward">${done ? "CLAIMED" : `+${sec.reward}c`}</div>`;
+          secretsList.appendChild(row);
+        }
+      }
+
+      function renderRecordsPanel() {
+        statsGrid.innerHTML = `
+          <div class="stat-box"><div class="stat-label">HIGH SCORE</div><div class="stat-val">${bestScore}</div></div>
+          <div class="stat-box"><div class="stat-label">BEST SURVIVAL</div><div class="stat-val">${bestSurvivalSec.toFixed(1)}s</div></div>
+          <div class="stat-box"><div class="stat-label">MOST COINS (RUN)</div><div class="stat-val">${mostCoinsRun}</div></div>
+          <div class="stat-box"><div class="stat-label">LONGEST STREAK</div><div class="stat-val">${longestStreak}d</div></div>
+          <div class="stat-box"><div class="stat-label">TOTAL RUNS</div><div class="stat-val">${totalRuns}</div></div>
+          <div class="stat-box"><div class="stat-label">MYSTERY EGGS</div><div class="stat-val">${mysteryEggs}</div></div>
+        `;
+
+        const sorted = scoreHistory.slice().sort((a, b) => b.score - a.score).slice(0, 5);
+        leaderboardList.innerHTML = "";
+        if (sorted.length === 0) {
+          leaderboardList.innerHTML = `<div class="ach-item"><div class="card-sub">No completed runs yet. Fly a run to record your scores!</div></div>`;
+          return;
+        }
+        sorted.forEach((entry, idx) => {
+          const row = document.createElement("div");
+          row.className = "ach-item" + (idx === 0 ? " done" : "");
+          row.innerHTML = `<div><div class="card-title">#${idx + 1} • ${entry.score} PTS</div><div class="card-sub">${entry.bird} • ${entry.timeSec.toFixed(1)}s • ${entry.coins}c</div></div><div class="ach-reward">${idx === 0 ? "TOP RUN" : "RECORD"}</div>`;
+          leaderboardList.appendChild(row);
+        });
+      }
+
+      function closeAllOverlays() {
+        pausePanel.classList.remove("open");
+        worldsPanel.classList.remove("open");
+        shopPanel.classList.remove("open");
+        collectionPanel.classList.remove("open");
+        dailyPanel.classList.remove("open");
+        achievementsPanel.classList.remove("open");
+        recordsPanel.classList.remove("open");
+        settingsPanel.classList.remove("open");
+      }
+
+      function isAnyOverlayOpen() {
+        return (
+          pausePanel.classList.contains("open") ||
+          worldsPanel.classList.contains("open") ||
+          shopPanel.classList.contains("open") ||
+          collectionPanel.classList.contains("open") ||
+          dailyPanel.classList.contains("open") ||
+          achievementsPanel.classList.contains("open") ||
+          recordsPanel.classList.contains("open") ||
+          settingsPanel.classList.contains("open")
+        );
+      }
+
+      function openPauseMenu() {
+        if (mode !== "playing") return;
+        closeAllOverlays();
+        isPaused = true;
+        pauseStatsText.textContent = `Score: ${score} • Run Coins: ${runCoins} • World: ${getEquippedWorldObj().name}`;
+        pausePanel.classList.add("open");
+      }
+
+      function resumeFromPause() {
+        pausePanel.classList.remove("open");
+        isPaused = false;
+      }
+
+      function openWorlds() { closeAllOverlays(); renderWorldsSelector(); worldsPanel.classList.add("open"); }
+      function openShop() { closeAllOverlays(); if (mode === "playing") isPaused = true; hatchResultText.textContent = "Hatches Rare, Epic, or Legendary birds & bonus coins!"; renderShop(); shopPanel.classList.add("open"); }
+      function closeShop() { shopPanel.classList.remove("open"); if (mode === "playing") isPaused = false; }
+      function openCollection() { closeAllOverlays(); renderCollection(); collectionPanel.classList.add("open"); }
+      function openDaily() { closeAllOverlays(); renderDailyPanel(); dailyPanel.classList.add("open"); }
+      function openAchievements() { closeAllOverlays(); renderAchievementsPanel(); achievementsPanel.classList.add("open"); }
+      function openRecords() { closeAllOverlays(); renderRecordsPanel(); recordsPanel.classList.add("open"); }
+      function openSettings() { closeAllOverlays(); syncSettingsUI(); settingsPanel.classList.add("open"); }
+
+      function snap(n) {
+        return Math.floor(n / PIXEL) * PIXEL;
+      }
+
+      function drawPixelRect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(snap(x), snap(y), Math.max(PIXEL, snap(w)), Math.max(PIXEL, snap(h)));
+      }
+
+      function createPipeAndCoin(xPos, waveIndex) {
+        const diffLevel = Math.min(10, Math.floor(score / 8));
+        const gap = Math.max(122, BASE_PIPE_GAP - diffLevel * 3);
+        const minTop = 52;
+        const maxTop = canvas.height - GROUND_HEIGHT - gap - 52;
+        const rawTop = Math.floor(Math.random() * (maxTop - minTop + 1)) + minTop;
+        const topHeight = Math.max(PIXEL * 7, snap(rawTop));
+        const bottomY = topHeight + gap;
+        const moving = eventsOn && (score >= 4 || waveIndex % 2 === 1);
+        const moveAmp = moving ? Math.min(26, 12 + diffLevel * 1.5) : 0;
+        const coinX = snap(xPos + PIPE_WIDTH / 2);
+        const coinY = snap(topHeight + gap / 2);
+
+        return {
+          x: snap(xPos),
+          baseTop: topHeight,
+          topHeight,
+          gap,
+          bottomY,
+          moving,
+          moveAmp,
+          movePhase: Math.random() * Math.PI * 2,
+          passed: false,
+          coin: {
+            x: coinX, y: coinY, baseY: coinY,
+            radius: 11, collected: false, phase: Math.random() * Math.PI * 2
+          }
+        };
+      }
+
+      function spawnPowerUp() {
+        if (!eventsOn) return;
+        const types = ["shield", "magnet", "slowmo", "doublecoins", "invincible"];
+        const kind = types[Math.floor(Math.random() * types.length)];
+        const yPos = 90 + Math.random() * (canvas.height - GROUND_HEIGHT - 180);
+        powerUps.push({ kind, x: canvas.width + 20, y: snap(yPos), radius: 13, collected: false });
+      }
+
+      let pipeWaveCounter = 0;
+
+      function enterHomescreen() {
+        closeAllOverlays();
+        isPaused = false;
+        mode = "home";
+        loadingProgress = 1;
+        syncTopBarVisibility();
+      }
+
+      function goToHome() {
+        closeAllOverlays();
+        isPaused = false;
+        mode = "home";
+        score = 0;
+        runCoins = 0;
+        runSurvivalFrames = 0;
+        newRecordThisRun = false;
+        shieldTimer = magnetTimer = slowMoTimer = doubleCoinsTimer = invincibilityTimer = bonusRoundTimer = 0;
+        powerUps = [];
+        particles = [];
+        bird.x = 96;
+        bird.y = 255;
+        bird.vy = 0;
+        pipes = [];
+        syncTopBarVisibility();
+      }
+
+      function startNewRun() {
+        closeAllOverlays();
+        isPaused = false;
+        bird.x = 96;
+        bird.y = 255;
+        bird.vy = BASE_FLAP_STRENGTH * Math.sqrt(speedMultiplier);
+        score = 0;
+        runCoins = 0;
+        runSurvivalFrames = 0;
+        newRecordThisRun = false;
+        frameAccumulator = 0;
+        flapAnimTimer = 16;
+        shieldTimer = magnetTimer = slowMoTimer = doubleCoinsTimer = invincibilityTimer = bonusRoundTimer = 0;
+        powerUps = [];
+        particles = [];
+        pipeWaveCounter = 1;
+        pipes = [createPipeAndCoin(canvas.width, pipeWaveCounter)];
+        mode = "playing";
+
+        totalRuns += 1;
+        weeklyRuns += 1;
+        checkAchievementsAndSecrets();
+        persistSave();
+        syncTopBarVisibility();
+        playSfx(460, 0.07, "square", 0.03);
+      }
+
+      function flapOrRestart() {
+        if (isAnyOverlayOpen() || isPaused) return;
+        if (mode === "loading" || mode === "home") return;
+        if (mode === "gameover") { startNewRun(); return; }
+        if (mode === "playing") {
+          bird.vy = BASE_FLAP_STRENGTH * Math.sqrt(speedMultiplier);
+          flapAnimTimer = 16;
+          spawnBurst(bird.x - 10, bird.y + 6, getActiveBirdPalette(getEquippedBirdObj()).L, 4);
+          playSfx(460, 0.07, "square", 0.03);
+        }
+      }
+
+      function circleCircleCollision(ax, ay, ar, bx, by, br) {
+        const dx = ax - bx;
+        const dy = ay - by;
+        const sumR = ar + br;
+        return dx * dx + dy * dy < sumR * sumR;
+      }
+
+      function circleRectCollision(cx, cy, cr, rx, ry, rw, rh) {
+        const closestX = Math.max(rx, Math.min(cx, rx + rw));
+        const closestY = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return dx * dx + dy * dy < cr * cr;
+      }
+
+      function triggerGameOver() {
+        mode = "gameover";
+        isPaused = false;
+        const sec = runSurvivalFrames / 60;
+        if (sec > bestSurvivalSec) bestSurvivalSec = sec;
+        if (runCoins > mostCoinsRun) mostCoinsRun = runCoins;
+        scoreHistory.unshift({
+          score,
+          coins: runCoins,
+          timeSec: sec,
+          bird: getEquippedBirdObj().name
+        });
+        scoreHistory = scoreHistory.slice(0, 8);
+        gainBirdXp(equippedBird, Math.max(2, Math.floor(score / 3) + runCoins));
+        persistSave();
+        spawnBurst(bird.x, bird.y, "#f87171", 12);
+        playSfx(165, 0.2, "sawtooth", 0.045);
+      }
+
+      function awardCoinPickup(coinObj) {
+        coinObj.collected = true;
+        const coinGain = doubleCoinsTimer > 0 ? 2 : 1;
+        runCoins += coinGain;
+        totalCoins += coinGain;
+        weeklyCoins += coinGain;
+        const ptsGain = (bonusRoundTimer > 0 ? 4 : 2) * (doubleCoinsTimer > 0 ? 2 : 1);
+        score += ptsGain;
+        if (score > bestScore) {
+          bestScore = score;
+          newRecordThisRun = true;
+        }
+        gainBirdXp(equippedBird, 2);
+        spawnBurst(coinObj.x, coinObj.y, "#fde047", 7);
+        checkAchievementsAndSecrets();
+        persistSave();
+        playSfx(880, 0.09, "triangle", 0.045);
+      }
+
+      function update(nowMs) {
+        tickWorldMusic();
+
+        if (toastBanner) {
+          toastBanner.timer -= 1;
+          if (toastBanner.timer <= 0) toastBanner = null;
+        }
+
+        if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - 1);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.life -= 1;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        if (isAnyOverlayOpen() || isPaused) return;
+
+        animClock += speedMultiplier;
+        if (flapAnimTimer > 0) flapAnimTimer = Math.max(0, flapAnimTimer - speedMultiplier);
+
+        if (getCurrentWeather() === "thunder" && Math.floor(animClock) % 190 === 0) {
+          lightningFlash = 8;
+          playSfx(120, 0.16, "sawtooth", 0.03);
+        }
+
+        if (mode === "loading") {
+          const elapsed = nowMs - loadingStartTime;
+          loadingProgress = Math.min(1, Math.max(0, elapsed / LOADING_DURATION_MS));
+          if (elapsed >= LOADING_DURATION_MS) enterHomescreen();
+          return;
+        }
+
+        const scrollSpeed = mode === "playing" ? BASE_PIPE_SPEED * speedMultiplier : 0.85 * speedMultiplier;
+        scrollOffset = (scrollOffset + scrollSpeed) % 48;
+
+        if (mode === "gameover") {
+          const groundY = canvas.height - GROUND_HEIGHT;
+          if (bird.y + bird.radius < groundY) {
+            bird.vy += BASE_GRAVITY * 1.1;
+            bird.y = Math.min(groundY - bird.radius, bird.y + bird.vy);
+          }
+          return;
+        }
+
+        if (mode !== "playing") return;
+
+        runSurvivalFrames += 1;
+        if (shieldTimer > 0) shieldTimer--;
+        if (magnetTimer > 0) magnetTimer--;
+        if (slowMoTimer > 0) slowMoTimer--;
+        if (doubleCoinsTimer > 0) doubleCoinsTimer--;
+        if (invincibilityTimer > 0) invincibilityTimer--;
+        if (bonusRoundTimer > 0) bonusRoundTimer--;
+
+        const slowFactor = slowMoTimer > 0 ? 0.65 : 1;
+        const diffSpeedBoost = 1 + Math.min(0.45, Math.floor(score / 12) * 0.05);
+        const dt = speedMultiplier * slowFactor;
+
+        frameAccumulator += dt * diffSpeedBoost;
+        bird.vy += BASE_GRAVITY * dt;
+        bird.y += bird.vy * dt;
+
+        if (bird.y - bird.radius < 0) {
+          bird.y = bird.radius;
+          bird.vy = 0;
+        }
+
+        const groundY = canvas.height - GROUND_HEIGHT;
+        if (bird.y + bird.radius >= groundY) {
+          bird.y = groundY - bird.radius;
+          triggerGameOver();
+          return;
+        }
+
+        if (frameAccumulator >= BASE_SPAWN_INTERVAL) {
+          frameAccumulator -= BASE_SPAWN_INTERVAL;
+          pipeWaveCounter++;
+          pipes.push(createPipeAndCoin(canvas.width, pipeWaveCounter));
+
+          if (eventsOn && pipeWaveCounter % 3 === 0) spawnPowerUp();
+          if (eventsOn && pipeWaveCounter % 9 === 0 && bonusRoundTimer === 0) {
+            bonusRoundTimer = 240;
+            triggerToast("Bonus Coin Round!", "Coins grant 2x points!");
+          }
+        }
+
+        const pipeSpeed = BASE_PIPE_SPEED * speedMultiplier * slowFactor * diffSpeedBoost;
+
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+          const pu = powerUps[i];
+          pu.x -= pipeSpeed;
+          pu.y = snap(pu.y + Math.sin(animClock * 0.09 + i) * 1.1);
+
+          if (!pu.collected && circleCircleCollision(bird.x, bird.y, bird.radius + 4, pu.x, pu.y, pu.radius)) {
+            pu.collected = true;
+            playSfx(980, 0.14, "triangle", 0.05);
+            if (pu.kind === "shield") { shieldTimer = 360; triggerToast("Shield Active!", "Blocks one pipe hit"); }
+            else if (pu.kind === "magnet") { magnetTimer = 420; triggerToast("Coin Magnet!", "Pulls nearby coins"); }
+            else if (pu.kind === "slowmo") { slowMoTimer = 360; triggerToast("Slow-Mo Active!", "Pipes move slower"); }
+            else if (pu.kind === "doublecoins") { doubleCoinsTimer = 360; triggerToast("Double Coins!", "2x coins & coin points"); }
+            else { invincibilityTimer = 260; triggerToast("Invincible!", "Phase through pipes"); }
+          }
+          if (pu.x < -30 || pu.collected) powerUps.splice(i, 1);
+        }
+
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          const p = pipes[i];
+          p.x -= pipeSpeed;
+
+          if (p.moving && p.moveAmp > 0) {
+            const offset = snap(Math.sin(animClock * 0.045 + p.movePhase) * p.moveAmp);
+            const minT = 48;
+            const maxT = canvas.height - GROUND_HEIGHT - p.gap - 48;
+            p.topHeight = Math.max(minT, Math.min(maxT, p.baseTop + offset));
+            p.bottomY = p.topHeight + p.gap;
+          }
+
+          if (p.coin && !p.coin.collected) {
+            p.coin.x -= pipeSpeed;
+            p.coin.y = snap(p.coin.baseY + Math.sin(animClock * 0.1 + p.coin.phase) * 6);
+
+            if (magnetTimer > 0) {
+              const dx = bird.x - p.coin.x;
+              const dy = bird.y - p.coin.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 175 && dist > 1) {
+                p.coin.x += (dx / dist) * 5.4;
+                p.coin.y += (dy / dist) * 5.4;
+              }
+            }
+
+            if (circleCircleCollision(bird.x, bird.y, bird.radius, p.coin.x, p.coin.y, p.coin.radius)) {
+              awardCoinPickup(p.coin);
+            }
+          }
+
+          if (!p.passed && p.x + PIPE_WIDTH < bird.x) {
+            p.passed = true;
+            score++;
+            gainBirdXp(equippedBird, 1);
+            if (score > bestScore) {
+              bestScore = score;
+              newRecordThisRun = true;
+            }
+            checkAchievementsAndSecrets();
+            persistSave();
+            playSfx(660, 0.07, "square", 0.025);
+          }
+
+          const hitTop = circleRectCollision(bird.x, bird.y, bird.radius, p.x, 0, PIPE_WIDTH, p.topHeight);
+          const hitBottom = circleRectCollision(bird.x, bird.y, bird.radius, p.x, p.bottomY, PIPE_WIDTH, groundY - p.bottomY);
+
+          if (hitTop || hitBottom) {
+            if (invincibilityTimer > 0) {
+              // Phase through
+            } else if (shieldTimer > 0) {
+              shieldTimer = 0;
+              p.x = -PIPE_WIDTH - 20;
+              spawnBurst(bird.x, bird.y, "#38bdf8", 10);
+              playSfx(320, 0.12, "square", 0.04);
+              triggerToast("Shield Saved You!", "Pipe cleared");
+            } else {
+              triggerGameOver();
+              return;
+            }
+          }
+
+          if (p.x + PIPE_WIDTH < -24) pipes.splice(i, 1);
+        }
+      }
+
+      function drawWeatherOverlay() {
+        const wType = getCurrentWeather();
+        const maxY = canvas.height - GROUND_HEIGHT;
+
+        if (wType === "rain" || wType === "thunder") {
+          for (let i = 0; i < 26; i++) {
+            const rx = snap(((i * 23 + animClock * 2.2) % canvas.width));
+            const ry = snap(((i * 37 + animClock * 7.5) % maxY));
+            drawPixelRect(rx, ry, 3, 12, "#93c5fd");
+          }
+        }
+        if (wType === "snowstorm") {
+          for (let i = 0; i < 28; i++) {
+            const sx = snap(((i * 29 + animClock * 2.4 + Math.sin(animClock * 0.08 + i) * 8) % canvas.width));
+            const sy = snap(((i * 41 + animClock * 2.8) % maxY));
+            drawPixelRect(sx, sy, 6, 6, "#ffffff");
+          }
+        }
+        if (lightningFlash > 0) {
+          ctx.fillStyle = "rgba(254, 249, 195, 0.35)";
+          ctx.fillRect(0, 0, canvas.width, maxY);
+        }
+      }
+
+      function drawWorldBackground() {
+        const w = getEquippedWorldObj();
+        const bands = [
+          { y: 0, h: 120, color: w.sky[0] },
+          { y: 120, h: 140, color: w.sky[1] },
+          { y: 260, h: 160, color: w.sky[2] },
+          { y: 420, h: 100, color: w.sky[3] }
+        ];
+        for (const b of bands) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(0, b.y, canvas.width, b.h);
+        }
+
+        if (w.id === "night" || getCurrentWeather() === "thunder") {
+          const stars = [
+            { x: 45, y: 52 }, { x: 112, y: 84 }, { x: 185, y: 46 },
+            { x: 245, y: 92 }, { x: 78, y: 142 }, { x: 295, y: 135 }
+          ];
+          for (const st of stars) {
+            const lit = Math.floor(animClock / 18 + st.x) % 2 === 0;
+            drawPixelRect(st.x, st.y, 6, 6, lit ? "#fef08a" : "#94a3b8");
+          }
+        }
+
+        if (w.id === "underwater") {
+          for (let i = 0; i < 10; i++) {
+            const bx = snap(((i * 43 + Math.sin(animClock * 0.05 + i) * 14) % (canvas.width - 16)) + 8);
+            const by = snap(canvas.height - GROUND_HEIGHT - ((animClock * 1.3 + i * 52) % 440));
+            drawPixelRect(bx, by, 9, 9, "#a5f3fc");
+          }
+        }
+
+        if (w.id === "candy") {
+          for (let i = 0; i < 8; i++) {
+            const cx = snap(((i * 57 - scrollOffset * 0.5) % (canvas.width + 20)));
+            const cy = 75 + (i % 3) * 55;
+            drawPixelRect(cx, cy, 12, 6, i % 2 === 0 ? "#fde047" : "#38bdf8");
+          }
+        }
+
+        // Animated background birds & floating coins on homescreen
+        if (mode === "home") {
+          const bgBirdX = snap(((animClock * 1.1) % (canvas.width + 60)) - 30);
+          const bgBirdY = snap(145 + Math.sin(animClock * 0.06) * 10);
+          drawPixelRect(bgBirdX, bgBirdY, 12, 6, "#f8fafc");
+          drawPixelRect(bgBirdX + 3, bgBirdY - 3, 6, 3, Math.floor(animClock / 6) % 2 === 0 ? "#fde047" : "#94a3b8");
+
+          const floatCoinX = snap(326 + Math.cos(animClock * 0.05) * 8);
+          const floatCoinY = snap(195 + Math.sin(animClock * 0.07) * 10);
+          drawPixelRect(floatCoinX, floatCoinY, 12, 12, "#facc15");
+          drawPixelRect(floatCoinX + 3, floatCoinY + 3, 6, 6, "#fef08a");
+        }
+
+        drawPixelRect(318, 54, 36, 36, w.sunColor);
+        if (w.id !== "night" && w.id !== "underwater") {
+          drawPixelRect(324, 60, 24, 24, "#fef9c3");
+        }
+
+        const cloudDrift = snap(scrollOffset * 0.45);
+        const clouds = [
+          { x: 24 - cloudDrift, y: 68 },
+          { x: 158 - cloudDrift, y: 104 },
+          { x: 282 - cloudDrift, y: 128 },
+          { x: 424 - cloudDrift, y: 68 }
+        ];
+        for (const c of clouds) {
+          drawPixelRect(c.x, c.y + 9, 54, 15, w.cloudColor);
+          drawPixelRect(c.x + 9, c.y, 36, 12, w.cloudColor);
+        }
+
+        if (w.id === "snow") {
+          for (let i = 0; i < 14; i++) {
+            const fx = snap(((i * 37 + animClock * 0.6) % (canvas.width - 12)) + 6);
+            const fy = snap(((i * 53 + animClock * 1.4) % (canvas.height - GROUND_HEIGHT - 12)) + 6);
+            drawPixelRect(fx, fy, 6, 6, "#ffffff");
+          }
+        }
+
+        drawWeatherOverlay();
+
+        const groundY = canvas.height - GROUND_HEIGHT;
+        const hillShift = snap(scrollOffset * 0.6);
+        for (let hx = -96 - hillShift; hx < canvas.width + 96; hx += 96) {
+          drawPixelRect(hx, groundY - 36, 96, 36, w.hillMain);
+          drawPixelRect(hx + 18, groundY - 54, 60, 18, w.hillMain);
+          drawPixelRect(hx + 33, groundY - 66, 30, 12, w.hillHi);
+        }
+
+        ctx.fillStyle = w.groundMain;
+        ctx.fillRect(0, groundY, canvas.width, GROUND_HEIGHT);
+        drawPixelRect(0, groundY + 18, canvas.width, GROUND_HEIGHT - 18, w.groundDark);
+
+        drawPixelRect(0, groundY, canvas.width, 15, w.grassMain);
+        drawPixelRect(0, groundY + 15, canvas.width, 3, "#14532d");
+        const stripeShift = snap(scrollOffset);
+        for (let sx = -48 - stripeShift; sx < canvas.width + 48; sx += 24) {
+          drawPixelRect(sx, groundY + 3, 12, 9, w.grassHi);
+        }
+      }
+
+      function drawPipePart(x, y, width, height, capAtBottom, style) {
+        if (height <= 0) return;
+        drawPixelRect(x, y, width, height, style.main);
+        drawPixelRect(x + 6, y, 9, height, style.hi);
+        drawPixelRect(x + width - 15, y, 9, height, style.sh);
+
+        if (style.pattern === "bricks") {
+          for (let by = snap(y); by < y + height; by += 18) drawPixelRect(x + 3, by, width - 6, 3, style.border);
+        } else if (style.pattern === "stripes") {
+          for (let sy = snap(y); sy < y + height; sy += 24) drawPixelRect(x + 15, sy, 18, 6, style.hi);
+        }
+
+        drawPixelRect(x, y, width, 3, style.border);
+        drawPixelRect(x, y, 3, height, style.border);
+        drawPixelRect(x + width - 3, y, 3, height, style.border);
+
+        const capH = 24;
+        const capY = capAtBottom ? y + height - capH : y;
+        const capX = x - 6;
+        const capW = width + 12;
+
+        drawPixelRect(capX, capY, capW, capH, style.main);
+        drawPixelRect(capX + 6, capY + 3, 9, capH - 6, style.hi);
+        drawPixelRect(capX + capW - 15, capY + 3, 9, capH - 6, style.sh);
+        drawPixelRect(capX, capY, capW, 3, style.border);
+        drawPixelRect(capX, capY + capH - 3, capW, 3, style.border);
+        drawPixelRect(capX, capY, 3, capH, style.border);
+        drawPixelRect(capX + capW - 3, capY, 3, capH, style.border);
+      }
+
+      function drawCoin(coin) {
+        if (!coin || coin.collected) return;
+        const spinPhase = Math.abs(Math.cos(animClock * 0.08 + coin.phase));
+        const width = Math.max(PIXEL * 2, snap(PIXEL * 7 * spinPhase));
+        const height = PIXEL * 7;
+        const cx = snap(coin.x - width / 2);
+        const cy = snap(coin.y - height / 2);
+        const fillCol = bonusRoundTimer > 0 ? "#f472b6" : "#eab308";
+        const hiCol = bonusRoundTimer > 0 ? "#fbcfe8" : "#fef08a";
+
+        drawPixelRect(cx, cy, width, height, fillCol);
+        drawPixelRect(cx, cy, width, PIXEL, "#78350f");
+        drawPixelRect(cx, cy + height - PIXEL, width, PIXEL, "#78350f");
+        drawPixelRect(cx, cy, PIXEL, height, "#78350f");
+        drawPixelRect(cx + width - PIXEL, cy, PIXEL, height, "#78350f");
+        if (width >= PIXEL * 4) drawPixelRect(cx + PIXEL * 2, cy + PIXEL * 2, PIXEL, height - PIXEL * 4, hiCol);
+      }
+
+      function drawPowerUps() {
+        const badgeMap = {
+          shield: { c: "#38bdf8", t: "S" },
+          magnet: { c: "#f43f5e", t: "M" },
+          slowmo: { c: "#a855f7", t: "T" },
+          doublecoins: { c: "#facc15", t: "2X" },
+          invincible: { c: "#22c55e", t: "I" }
+        };
+        for (const pu of powerUps) {
+          if (pu.collected) continue;
+          const info = badgeMap[pu.kind] || { c: "#38bdf8", t: "P" };
+          drawPixelRect(pu.x - 12, pu.y - 12, 24, 24, "#0f172a");
+          drawPixelRect(pu.x - 9, pu.y - 9, 18, 18, info.c);
+          ctx.fillStyle = "#0f172a";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "bold 9px monospace";
+          ctx.fillText(info.t, pu.x, pu.y + 1);
+          ctx.textBaseline = "alphabetic";
+        }
+      }
+
+      function drawPipesCoinsAndEffects() {
+        const pipeStyle = getEquippedPipeObj();
+        const groundY = canvas.height - GROUND_HEIGHT;
+        for (const p of pipes) {
+          drawPipePart(p.x, 0, PIPE_WIDTH, p.topHeight, true, pipeStyle);
+          drawPipePart(p.x, p.bottomY, PIPE_WIDTH, groundY - p.bottomY, false, pipeStyle);
+          drawCoin(p.coin);
+        }
+        drawPowerUps();
+
+        for (const pt of particles) {
+          drawPixelRect(pt.x, pt.y, 6, 6, pt.color);
+        }
+      }
+
+      function getWingFrameName(birdObj) {
+        const speed = birdObj.wingSpeed || 7;
+        if (flapAnimTimer > 9) return "up";
+        if (flapAnimTimer > 3) return "down";
+        const cycle = Math.floor(animClock / speed) % 3;
+        if (cycle === 0) return "up";
+        if (cycle === 1) return "mid";
+        return "down";
+      }
+
+      function getBirdIdleOffset(birdObj, isIdleScreen) {
+        if (!isIdleScreen) return { dx: 0, dy: 0 };
+        const style = birdObj.animStyle || "glide";
+        if (style === "flutter") return { dx: Math.cos(animClock * 0.22) * 3, dy: Math.sin(animClock * 0.28) * 4 };
+        if (style === "dance") return { dx: Math.sin(animClock * 0.12) * 5, dy: Math.abs(Math.sin(animClock * 0.14)) * -8 };
+        if (style === "hop") return { dx: 0, dy: -Math.max(0, Math.sin(animClock * 0.12)) * 9 };
+        if (style === "swoop") return { dx: Math.sin(animClock * 0.07) * 4, dy: Math.sin(animClock * 0.14) * 6 };
+        return { dx: 0, dy: Math.sin(animClock * 0.08) * 7 };
+      }
+
+      function drawBirdCharacter(centerX, centerY, scalePx, birdObj, isIdleScreen) {
+        const lv = getBirdLevel(birdXp[birdObj.id] || 0);
+        const evolvedScale = lv >= 4 ? scalePx + 1 : scalePx;
+        const offset = getBirdIdleOffset(birdObj, isIdleScreen);
+        let extraTiltX = 0;
+        let extraTiltY = 0;
+        if (mode === "gameover" && !isIdleScreen) {
+          if (birdObj.fallStyle === "spiral") extraTiltX = Math.sin(animClock * 0.35) * 5;
+          else if (birdObj.fallStyle === "tumble") extraTiltY = Math.cos(animClock * 0.3) * 4;
+          else if (birdObj.fallStyle === "float") extraTiltY = Math.sin(animClock * 0.15) * 2;
+        }
+
+        const bodyW = BIRD_BODY[0].length * evolvedScale;
+        const bodyH = BIRD_BODY.length * evolvedScale;
+        const ox = Math.floor((centerX + offset.dx + extraTiltX - bodyW / 2) / evolvedScale) * evolvedScale;
+        const oy = Math.floor((centerY + offset.dy + extraTiltY - bodyH / 2) / evolvedScale) * evolvedScale;
+        const palette = getActiveBirdPalette(birdObj);
+
+        // Glowing aura for Rare / Epic / Legendary or Lv.3+ evolved birds
+        if (birdObj.trailColor || lv >= 3) {
+          const glowCol = birdObj.trailColor || "#fde047";
+          ctx.strokeStyle = glowCol;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ox - 2, oy - 2, bodyW + 4, bodyH + 4);
+        }
+
+        if (birdObj.trailColor && !isIdleScreen && mode === "playing") {
+          ctx.fillStyle = birdObj.trailColor;
+          ctx.fillRect(ox - evolvedScale * 2, oy + 4 * evolvedScale, evolvedScale * 2, evolvedScale * 2);
+        }
+
+        const isBlinking = Math.floor(animClock / 12) % 14 === 0;
+        const lookRight = Math.floor(animClock / 35) % 2 === 0;
+
+        for (let r = 0; r < BIRD_BODY.length; r++) {
+          for (let c = 0; c < BIRD_BODY[r].length; c++) {
+            const ch = BIRD_BODY[r][c];
+            if (ch === ".") continue;
+            let color = palette[ch];
+            if (ch === "E" && isBlinking) color = palette.M;
+            if (ch === "K") {
+              if (isBlinking) color = palette.O;
+              else if (!lookRight) color = palette.E;
+            }
+            ctx.fillStyle = color;
+            ctx.fillRect(ox + c * evolvedScale, oy + r * evolvedScale, evolvedScale, evolvedScale);
+          }
+        }
+
+        if (birdObj.id === "katniss" || birdObj.id === "phoenix") {
+          ctx.fillStyle = palette.D;
+          ctx.fillRect(ox + 4 * evolvedScale, oy - 2 * evolvedScale, 3 * evolvedScale, 2 * evolvedScale);
+        } else if (birdObj.id === "goldenlegend") {
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(ox + 4 * evolvedScale, oy - 3 * evolvedScale, 4 * evolvedScale, 3 * evolvedScale);
+        } else if (birdObj.id === "starlight") {
+          ctx.fillStyle = palette.W;
+          ctx.fillRect(ox + 3 * evolvedScale, oy - 2 * evolvedScale, 4 * evolvedScale, 2 * evolvedScale);
+        }
+
+        const shapeSet = WING_SHAPES[birdObj.wingShape] || WING_SHAPES.classic;
+        const wing = shapeSet[getWingFrameName(birdObj)];
+        const wingOy = oy + evolvedScale * 3;
+        for (let r = 0; r < wing.length; r++) {
+          for (let c = 0; c < wing[r].length; c++) {
+            const ch = wing[r][c];
+            if (ch === ".") continue;
+            ctx.fillStyle = palette[ch] || palette.M;
+            ctx.fillRect(ox + c * evolvedScale, wingOy + r * evolvedScale, evolvedScale, evolvedScale);
+          }
+        }
+
+        if ((shieldTimer > 0 || invincibilityTimer > 0) && !isIdleScreen) {
+          ctx.strokeStyle = invincibilityTimer > 0 ? "#22c55e" : "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(ox - 4, oy - 4, bodyW + 8, bodyH + 8);
+        }
+      }
+
+      function drawGoldenPixelTitle(text, centerX, topY, pxSize) {
+        const glyphs = {
+          F: ["11111", "10000", "11110", "10000", "10000"],
+          L: ["10000", "10000", "10000", "10000", "11111"],
+          A: ["01110", "10001", "11111", "10001", "10001"],
+          P: ["11110", "10001", "11110", "10000", "10000"],
+          Y: ["10001", "01010", "00100", "00100", "00100"],
+          V: ["10001", "10001", "10001", "01010", "00100"],
+          I: ["111", "010", "010", "010", "111"],
+          R: ["11110", "10001", "11110", "10100", "10010"],
+          " ": ["00", "00", "00", "00", "00"]
+        };
+
+        const chars = text.toUpperCase().split("");
+        const widths = chars.map((ch) => (glyphs[ch] ? glyphs[ch][0].length : 3));
+        const totalCols = widths.reduce((a, b) => a + b, 0) + Math.max(0, chars.length - 1);
+        const startX = Math.floor((centerX - (totalCols * pxSize) / 2) / pxSize) * pxSize;
+        const startY = Math.floor(topY / pxSize) * pxSize;
+
+        let cursorX = startX;
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const rows = glyphs[ch] || glyphs[" "];
+          const cols = rows[0].length;
+          for (let r = 0; r < rows.length; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (rows[r][c] !== "1") continue;
+              const gx = cursorX + c * pxSize;
+              const gy = startY + r * pxSize;
+              ctx.fillStyle = "#451a03";
+              ctx.fillRect(gx - pxSize, gy, pxSize, pxSize);
+              ctx.fillRect(gx + pxSize, gy, pxSize, pxSize);
+              ctx.fillRect(gx, gy - pxSize, pxSize, pxSize);
+              ctx.fillRect(gx, gy + pxSize, pxSize, pxSize);
+              ctx.fillStyle = r <= 1 ? "#fef08a" : "#facc15";
+              ctx.fillRect(gx, gy, pxSize, pxSize);
+            }
+          }
+          cursorX += (cols + 1) * pxSize;
+        }
+      }
+
+      function drawPixelButton(btn, customFontSize) {
+        const hoverPulse = Math.sin(animClock * 0.08) * 1.2;
+        const x = snap(btn.x);
+        const y = snap(btn.y + (btn.label === "PLAY" ? hoverPulse : 0));
+        const w = snap(btn.w);
+        const h = snap(btn.h);
+
+        drawPixelRect(x, y + 3, w, h, "#0f172a");
+        drawPixelRect(x, y, w, h, btn.bg);
+        drawPixelRect(x + 3, y + 3, w - 6, 4, btn.hi);
+        drawPixelRect(x + 3, y + h - 7, w - 6, 4, btn.sh);
+        drawPixelRect(x, y, w, 3, "#0f172a");
+        drawPixelRect(x, y + h - 3, w, 3, "#0f172a");
+        drawPixelRect(x, y, 3, h, "#0f172a");
+        drawPixelRect(x + w - 3, y, 3, h, "#0f172a");
+
+        ctx.fillStyle = btn.text;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const pxSize = customFontSize || (btn.label === "PLAY" ? 19 : 10.5);
+        ctx.font = `bold ${pxSize}px monospace`;
+        ctx.fillText(btn.label, x + w / 2, y + h / 2 + 1);
+        ctx.textBaseline = "alphabetic";
+      }
+
+      function drawLoadingScreen() {
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        drawPixelRect(24, 24, 9, 9, "#1e293b");
+        drawPixelRect(canvas.width - 33, 24, 9, 9, "#1e293b");
+        drawPixelRect(24, canvas.height - 33, 9, 9, "#1e293b");
+        drawPixelRect(canvas.width - 33, canvas.height - 33, 9, 9, "#1e293b");
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 26px monospace";
+        ctx.fillText("LOXTON STUDIO", canvas.width / 2, 132);
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 15px monospace";
+        ctx.fillText("Created by Jea", canvas.width / 2, 164);
+
+        drawBirdCharacter(canvas.width / 2, 232, 5, getEquippedBirdObj(), true);
+
+        const quoteIdx = Math.min(LOADING_QUOTES.length - 1, Math.floor(loadingProgress * LOADING_QUOTES.length));
+        drawPixelRect(28, 294, canvas.width - 56, 72, "#1e293b");
+        drawPixelRect(28, 294, canvas.width - 56, 3, "#334155");
+        drawPixelRect(28, 363, canvas.width - 56, 3, "#334155");
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(LOADING_QUOTES[quoteIdx], canvas.width / 2, 334);
+
+        const barX = 56;
+        const barY = 408;
+        const barW = canvas.width - 112;
+        const barH = 24;
+        drawPixelRect(barX, barY, barW, barH, "#1e293b");
+        drawPixelRect(barX, barY, barW, 3, "#475569");
+        drawPixelRect(barX, barY + barH - 3, barW, 3, "#475569");
+        drawPixelRect(barX, barY, 3, barH, "#475569");
+        drawPixelRect(barX + barW - 3, barY, 3, barH, "#475569");
+
+        const fillW = Math.max(0, snap((barW - 6) * loadingProgress));
+        if (fillW > 0) drawPixelRect(barX + 3, barY + 3, fillW, barH - 6, "#facc15");
+
+        const secondsLeft = Math.max(0, Math.ceil((LOADING_DURATION_MS * (1 - loadingProgress)) / 1000));
+        const pct = Math.min(100, Math.floor(loadingProgress * 100));
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText(`LOADING... ${pct}% (${secondsLeft}s)`, canvas.width / 2, 456);
+
+        drawPixelButton(SKIP_BUTTON, 12);
+      }
+
+      function drawCoinBadge(x, y) {
+        drawPixelRect(x, y, 124, 24, "#0f172a");
+        drawPixelRect(x + 3, y + 3, 118, 18, "#1e293b");
+        drawPixelRect(x + 8, y + 6, 12, 12, "#facc15");
+        ctx.fillStyle = "#fde047";
+        ctx.textAlign = "left";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(`${totalCoins} COINS`, x + 24, y + 16);
+      }
+
+      function drawHomescreen() {
+        drawWorldBackground();
+        drawCoinBadge(14, 14);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4;
+        ctx.textAlign = "right";
+        ctx.font = "bold 12px monospace";
+        ctx.strokeText(`BEST: ${bestScore}`, canvas.width - 14, 30);
+        ctx.fillText(`BEST: ${bestScore}`, canvas.width - 14, 30);
+
+        drawGoldenPixelTitle("FLAPPY", canvas.width / 2, 46, 5);
+        drawGoldenPixelTitle("AVIARY", canvas.width / 2, 78, 5);
+
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3;
+        ctx.textAlign = "center";
+        ctx.font = "bold 10.5px monospace";
+        ctx.strokeText(`4.0 • ${getSeasonalTheme().toUpperCase()} • EGGS: ${mysteryEggs}`, canvas.width / 2, 116);
+        ctx.fillText(`4.0 • ${getSeasonalTheme().toUpperCase()} • EGGS: ${mysteryEggs}`, canvas.width / 2, 116);
+
+        const featuredBird = getEquippedBirdObj();
+        drawBirdCharacter(canvas.width / 2, 206, 6, featuredBird, true);
+
+        const lv = getBirdLevel(birdXp[featuredBird.id] || 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4;
+        ctx.font = "bold 11.5px monospace";
+        ctx.strokeText(`${featuredBird.name} • Lv.${lv}`, canvas.width / 2, 274);
+        ctx.fillText(`${featuredBird.name} • Lv.${lv}`, canvas.width / 2, 274);
+
+        ctx.font = "bold 10px monospace";
+        ctx.strokeText(`${getEquippedWorldObj().name} • ${getCurrentWeather().toUpperCase()}`, canvas.width / 2, 292);
+        ctx.fillText(`${getEquippedWorldObj().name} • ${getCurrentWeather().toUpperCase()}`, canvas.width / 2, 292);
+
+        drawPixelButton(HOME_BUTTONS.play);
+        drawPixelButton(HOME_BUTTONS.worlds);
+        drawPixelButton(HOME_BUTTONS.shop);
+        drawPixelButton(HOME_BUTTONS.collection);
+        drawPixelButton(HOME_BUTTONS.daily);
+        drawPixelButton(HOME_BUTTONS.achievements);
+        drawPixelButton(HOME_BUTTONS.records);
+        drawPixelButton(HOME_BUTTONS.settings);
+      }
+
+      function drawToastBanner() {
+        if (!toastBanner) return;
+        const bx = 46;
+        const by = 112;
+        const bw = canvas.width - 92;
+        const bh = 46;
+        drawPixelRect(bx, by, bw, bh, "#0f172a");
+        drawPixelRect(bx + 3, by + 3, bw - 6, bh - 6, "#14532d");
+        ctx.fillStyle = "#fde047";
+        ctx.textAlign = "center";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(toastBanner.title, canvas.width / 2, by + 18);
+        ctx.fillStyle = "#86efac";
+        ctx.fillText(toastBanner.subtitle, canvas.width / 2, by + 35);
+      }
+
+      function drawGameplayOrGameover() {
+        drawWorldBackground();
+        drawPipesCoinsAndEffects();
+        drawBirdCharacter(bird.x, bird.y, PIXEL, getEquippedBirdObj(), false);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4;
+        ctx.font = "bold 13px monospace";
+        ctx.textAlign = "left";
+        ctx.strokeText(`BEST: ${bestScore}`, 14, 28);
+        ctx.fillText(`BEST: ${bestScore}`, 14, 28);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#fde047";
+        ctx.strokeText(`COINS: ${totalCoins}`, canvas.width - 14, 28);
+        ctx.fillText(`COINS: ${totalCoins}`, canvas.width - 14, 28);
+
+        const activeTags = [];
+        if (shieldTimer > 0) activeTags.push("SHIELD");
+        if (magnetTimer > 0) activeTags.push("MAGNET");
+        if (slowMoTimer > 0) activeTags.push("SLOW");
+        if (doubleCoinsTimer > 0) activeTags.push("2X COINS");
+        if (invincibilityTimer > 0) activeTags.push("INVINCIBLE");
+        if (bonusRoundTimer > 0) activeTags.push("BONUS WAVE");
+
+        if (activeTags.length > 0) {
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fde047";
+          ctx.font = "bold 10.5px monospace";
+          ctx.strokeText(activeTags.join(" • "), canvas.width / 2, 98);
+          ctx.fillText(activeTags.join(" • "), canvas.width / 2, 98);
+        }
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 5;
+        ctx.font = "bold 38px monospace";
+        ctx.strokeText(String(score), canvas.width / 2, 72);
+        ctx.fillText(String(score), canvas.width / 2, 72);
+
+        drawToastBanner();
+
+        if (mode === "gameover") {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+          ctx.fillRect(48, 166, canvas.width - 96, 246);
+
+          ctx.fillStyle = newRecordThisRun ? "#fde047" : "#f87171";
+          ctx.font = "bold 23px monospace";
+          ctx.fillText(newRecordThisRun ? "NEW HIGH SCORE!" : "GAME OVER", canvas.width / 2, 206);
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 14px monospace";
+          ctx.fillText(`Score: ${score} • Time: ${(runSurvivalFrames / 60).toFixed(1)}s`, canvas.width / 2, 244);
+          ctx.fillText(`Run Coins: ${runCoins} • Total: ${totalCoins}`, canvas.width / 2, 274);
+          ctx.fillStyle = "#fde047";
+          ctx.fillText(`Best Score: ${bestScore}`, canvas.width / 2, 304);
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 14px monospace";
+          ctx.fillText("Click or Space to fly again", canvas.width / 2, 368);
+        }
+      }
+
+      function getCanvasPoint(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((evt.clientX - rect.left) * canvas.width) / rect.width,
+          y: ((evt.clientY - rect.top) * canvas.height) / rect.height
+        };
+      }
+
+      function pointInRect(pt, r) {
+        return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (isAnyOverlayOpen()) return;
+        const pt = getCanvasPoint(e);
+
+        if (mode === "loading") {
+          if (pointInRect(pt, SKIP_BUTTON)) enterHomescreen();
+          return;
+        }
+
+        if (mode === "home") {
+          if (pointInRect(pt, HOME_BUTTONS.play)) startNewRun();
+          else if (pointInRect(pt, HOME_BUTTONS.worlds)) { playSfx(520, 0.07, "triangle"); openWorlds(); }
+          else if (pointInRect(pt, HOME_BUTTONS.shop)) { playSfx(520, 0.07, "triangle"); openShop(); }
+          else if (pointInRect(pt, HOME_BUTTONS.collection)) { playSfx(520, 0.07, "triangle"); openCollection(); }
+          else if (pointInRect(pt, HOME_BUTTONS.daily)) { playSfx(520, 0.07, "triangle"); openDaily(); }
+          else if (pointInRect(pt, HOME_BUTTONS.achievements)) { playSfx(520, 0.07, "triangle"); openAchievements(); }
+          else if (pointInRect(pt, HOME_BUTTONS.records)) { playSfx(520, 0.07, "triangle"); openRecords(); }
+          else if (pointInRect(pt, HOME_BUTTONS.settings)) { playSfx(520, 0.07, "triangle"); openSettings(); }
+          return;
+        }
+
+        flapOrRestart();
+      });
+
+      document.querySelectorAll(".speed-btn[data-mult]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          speedMultiplier = Number(btn.dataset.mult) || 1;
+          persistSave();
+          syncSpeedUI();
+        });
+      });
+
+      document.querySelectorAll("#weatherModeRow .speed-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          weatherMode = btn.dataset.weather || "dynamic";
+          persistSave();
+          syncWeatherUI();
+        });
+      });
+
+      hudPauseBtn.addEventListener("click", (e) => { e.stopPropagation(); openPauseMenu(); });
+      hudShopBtn.addEventListener("click", (e) => { e.stopPropagation(); openShop(); });
+      hudHomeBtn.addEventListener("click", (e) => { e.stopPropagation(); goToHome(); });
+
+      closePauseBtn.addEventListener("click", resumeFromPause);
+      pauseResumeBtn.addEventListener("click", resumeFromPause);
+      pauseRestartBtn.addEventListener("click", startNewRun);
+      pauseHomeBtn.addEventListener("click", goToHome);
+
+      closeWorldsBtn.addEventListener("click", closeAllOverlays);
+      closeShopBtn.addEventListener("click", closeShop);
+      buyEggBtn.addEventListener("click", buyMysteryEgg);
+      hatchEggBtn.addEventListener("click", hatchMysteryEgg);
+      closeCollectionBtn.addEventListener("click", closeAllOverlays);
+      closeDailyBtn.addEventListener("click", closeAllOverlays);
+      claimRewardBtn.addEventListener("click", claimDailyReward);
+      closeAchievementsBtn.addEventListener("click", closeAllOverlays);
+      closeRecordsBtn.addEventListener("click", closeAllOverlays);
+      closeSettingsBtn.addEventListener("click", closeAllOverlays);
+
+      sfxToggleBtn.addEventListener("click", () => { sfxOn = !sfxOn; persistSave(); syncSettingsUI(); if (sfxOn) playSfx(660, 0.08, "triangle"); });
+      musicToggleBtn.addEventListener("click", () => { musicOn = !musicOn; persistSave(); syncSettingsUI(); });
+      eventsToggleBtn.addEventListener("click", () => { eventsOn = !eventsOn; persistSave(); syncSettingsUI(); });
+
+      resetProgressBtn.addEventListener("click", () => {
+        const fresh = defaultSaveState();
+        bestScore = fresh.best; totalCoins = fresh.totalCoins; mysteryEggs = fresh.mysteryEggs;
+        birdXp = Object.assign({}, fresh.birdXp); unlockedBirds = new Set(fresh.unlockedBirds);
+        equippedBird = fresh.equippedBird; altSkinBirds = new Set(fresh.altSkinBirds);
+        unlockedWorlds = new Set(fresh.unlockedWorlds); equippedWorld = fresh.equippedWorld;
+        weatherMode = fresh.weatherMode; unlockedPipes = new Set(fresh.unlockedPipes);
+        equippedPipe = fresh.equippedPipe; unlockedAchievements = new Set(fresh.unlockedAchievements);
+        unlockedSecrets = new Set(fresh.unlockedSecrets); weeklyCoins = fresh.weeklyCoins;
+        weeklyRuns = fresh.weeklyRuns; claimedWeekly = new Set(fresh.claimedWeekly);
+        dailyStreak = fresh.dailyStreak; longestStreak = fresh.longestStreak;
+        bestSurvivalSec = fresh.bestSurvivalSec; mostCoinsRun = fresh.mostCoinsRun;
+        totalRuns = fresh.totalRuns; scoreHistory = []; lastClaimDate = fresh.lastClaimDate;
+        sfxOn = fresh.sfxOn; musicOn = fresh.musicOn; eventsOn = fresh.eventsOn;
+        speedMultiplier = fresh.speedMult;
+        persistSave(); syncSettingsUI();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyP" || e.code === "Escape") {
+          if (pausePanel.classList.contains("open")) { resumeFromPause(); return; }
+          if (isAnyOverlayOpen()) {
+            closeAllOverlays();
+            if (mode === "playing") isPaused = false;
+            return;
+          }
+          if (mode === "playing") { openPauseMenu(); return; }
+        }
+        if (e.code === "Space" || e.code === "ArrowUp") {
+          if (isAnyOverlayOpen() || isPaused) return;
+          e.preventDefault();
+          if (mode === "loading") enterHomescreen();
+          else if (mode === "home") startNewRun();
+          else flapOrRestart();
+        }
+      });
+
+      syncSpeedUI();
+      syncTopBarVisibility();
+
+      function loop(nowMs) {
+        update(nowMs || performance.now());
+        if (mode === "loading") drawLoadingScreen();
+        else if (mode === "home") drawHomescreen();
+        else drawGameplayOrGameover();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
